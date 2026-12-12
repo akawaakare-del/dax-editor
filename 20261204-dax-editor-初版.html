@@ -1,0 +1,3949 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>DAX 编辑器</title>
+<style>
+:root{
+  --bg:#eef1f5; --panel:#fff; --line:#e2e6ec; --line2:#eef1f4;
+  --ink:#1f2430; --ink2:#5b6472; --ink3:#8f98a6;
+  --accent:#2563eb; --accent-soft:#eaf0ff; --danger:#d92d20; --ok:#12805c;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden}
+button{font:inherit}
+.app{height:100vh;display:grid;grid-template-columns:22fr 50fr 28fr;gap:16px;padding:16px;min-height:0}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(16,24,40,.05);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.card>.hd{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #e6eaf0;font-size:12px;font-weight:600;color:#4b5563;flex:none;background:#f5f7fa}
+.card>.bd{padding:12px 14px;overflow:auto;min-height:0}
+.hint{font-weight:400;color:var(--ink3);font-size:11px}
+.count{font-weight:500;color:var(--ink3);background:#f2f4f8;border-radius:20px;padding:0 7px;font-size:11px}
+
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 10px;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;transition:background .15s,border-color .15s}
+.btn:hover:not(:disabled){border-color:#c9d1dc;background:#f8fafc}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover:not(:disabled){background:#1d4ed8;border-color:#1d4ed8}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn.wide{width:100%}
+
+/* 左栏 */
+.toolbox .bd{display:flex;flex-direction:column;gap:10px}
+.field{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2)}
+.field>span{flex:none}
+.field select{flex:1;min-width:0;height:30px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:0 8px;font-size:12.5px;outline:0}
+.field select:focus{border-color:var(--accent)}
+.tables{flex:1.05 1 0}
+.cols{flex:1 1 0}
+.savedm{flex:1.05 1 0}
+.savedm .bd{padding:6px 8px}
+.mlist{list-style:none;margin:0;padding:0}
+.mrow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;min-height:30px}
+.mrow:hover{background:#f7f9fc;border-color:#e8edf5}
+.mrow .mnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+.mrow:hover .copybtn,.mrow:hover .delbtn{opacity:1}
+.mrow .copybtn{margin-left:0}
+.mempty{color:var(--ink3);font-size:11.5px;padding:10px 8px;line-height:1.7}
+.tlist{list-style:none;margin:0;padding:0}
+.titem{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;border:1px solid transparent;cursor:pointer;min-height:34px}
+.titem:hover{background:#f7f9fc}
+.titem.cur{background:var(--accent-soft);border-color:#cbdcff}
+.titem .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.titem .meta{flex:none;font-size:11px;color:var(--ink3)}
+.tcheck{flex:none;accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+.placeholder{color:var(--ink3);font-size:12px;padding:8px;list-style:none}
+.citem{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;cursor:pointer;min-height:30px}
+.cgroup{list-style:none;margin:10px 0 3px;padding:2px 8px;font-size:10.5px;font-weight:600;color:var(--ink3);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cgroup:first-child{margin-top:0}
+.citem:hover{background:#f7f9fc}
+.citem .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.copybtn{flex:none;margin-left:auto;width:20px;height:20px;border:1px solid transparent;border-radius:5px;background:transparent;color:#b6bdc8;cursor:pointer;font-size:12px;line-height:1;display:grid;place-items:center;opacity:.45;transition:opacity .15s}
+.titem:hover .copybtn,.citem:hover .copybtn{opacity:1}
+.copybtn:hover{background:var(--accent-soft);border-color:#c9d9ff;color:var(--accent)}
+.delbtn{flex:none;width:20px;height:20px;border:1px solid transparent;border-radius:5px;background:transparent;color:#b6bdc8;cursor:pointer;font-size:13px;line-height:1;display:grid;place-items:center;opacity:.45;transition:opacity .15s}
+.titem:hover .delbtn,.titem.cur .delbtn{opacity:1}
+.delbtn:hover{background:#fdecec;border-color:#f6cccc;color:#d64545}
+.badge{flex:none;width:17px;height:17px;border-radius:4px;display:grid;place-items:center;font-size:10px;font-weight:700;font-family:ui-monospace,Consolas,monospace}
+.badge.number{background:#e8f0ff;color:#2563eb}
+.badge.date{background:#e8faf1;color:#12805c}
+.badge.text{background:#f2efff;color:#6d4aff}
+
+/* 中栏 */
+.symbols{flex:none}
+.symbols .bd{padding:9px 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fbfcfe;border-radius:6px;padding:2px 8px;font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace;font-size:12px;color:#334155;cursor:pointer;line-height:20px}
+.chip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.chip.keyword{font-family:inherit;color:#6d4aff;background:#f7f4ff;border-color:#e6ddff}
+.editor{flex:1}
+.toolbar{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--line2);flex:none;background:#f7f8fa}
+.toolbar .spacer{flex:1}
+.editor-wrap{flex:1;display:flex;min-height:0}
+#gutter{flex:none;width:46px;padding:14px 8px 14px 0;background:#fbfcfd;border-right:1px solid var(--line2);overflow:hidden;font:13.5px/24px ui-monospace,"Cascadia Mono",Consolas,monospace;color:#b6bdc8;text-align:right;user-select:none}
+#gutterInner{white-space:pre}
+.editor-box{position:relative;flex:1;min-width:0;display:flex}
+#highlight{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#fff}
+#hlPre{margin:0;padding:14px 16px;white-space:pre;font-family:ui-monospace,"Cascadia Mono",Consolas,"Microsoft YaHei",monospace;font-size:13.5px;line-height:24px;tab-size:4;color:#1f2937;will-change:transform}
+#editor{position:relative;z-index:1;flex:1;width:100%;border:0;outline:0;resize:none;padding:14px 16px;font-family:ui-monospace,"Cascadia Mono",Consolas,"Microsoft YaHei",monospace;font-size:13.5px;line-height:24px;color:transparent;caret-color:#1f2937;background:transparent;tab-size:4;white-space:pre;overflow:auto}
+#editor::placeholder{color:#b3bac6}
+#editor::selection{background:rgba(37,99,235,.22)}
+.editor-box.composing #editor{color:#1f2937}
+.editor-box.composing #highlight{opacity:0}
+.tok-fn{color:#2563eb}
+.tok-kw{color:#7c3aed;font-weight:600}
+.tok-str{color:#c2410c}
+.tok-num{color:#0f766e}
+.tok-cm{color:#9aa3b2;font-style:italic}
+.tok-tbl{color:#92400e}
+.tok-col{color:#0e7490}
+.tok-ph{color:#929cab;background:#e9edf5;border-radius:4px;box-shadow:0 0 0 2px #e9edf5;font-style:normal}
+.tok-ph.hot{color:#5a6678;background:#dbe4f3;box-shadow:0 0 0 2px #dbe4f3}
+.tok-op{color:#64748b}
+.tok-br{color:#475569}
+.br-match{background:#dbe7ff;border-radius:2px}
+.tok-err{text-decoration:underline wavy #e5484d;text-underline-offset:3px}
+#ruler{position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-family:ui-monospace,"Cascadia Mono",Consolas,"Microsoft YaHei",monospace;font-size:13.5px;line-height:24px;tab-size:4}
+#editor::placeholder{color:#b3bac6}
+.statusbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--ink3);background:#fbfcfd;flex:none}
+.statusbar .ok{color:var(--ok)}
+
+/* 右栏 */
+.fsearch{flex:none;overflow:visible;position:relative;z-index:30}
+.fsearch>.hd{border-radius:10px 10px 0 0}
+.fsearch>.bd{overflow:visible}
+.searchwrap{position:relative}
+.searchbox{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:#fff;padding:0 9px;height:32px}
+.searchbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.searchbox input{flex:1;border:0;outline:0;background:transparent;font-size:12.5px;color:var(--ink)}
+.searchbox input::placeholder{color:#b3bac6}
+.searchbox .kbd{font-size:10px;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.fpanel{position:absolute;left:-12px;right:-12px;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 14px 34px rgba(15,23,42,.16);z-index:40;max-height:min(56vh,440px);display:flex;flex-direction:column;overflow:hidden}
+.fpanel[hidden]{display:none}
+.flist{list-style:none;margin:0;padding:4px;overflow:auto}
+.fitem{padding:7px 9px;border-radius:7px;cursor:pointer}
+.fitem:hover,.fitem.on{background:var(--accent-soft)}
+.frow{display:flex;align-items:center;gap:7px}
+.frow code{font:600 12.5px/1.2 ui-monospace,Consolas,monospace;color:#1d4ed8}
+.fcn{font-size:11.5px;color:var(--ink2);background:#f2f4f8;border-radius:4px;padding:0 5px}
+.fcat{margin-left:auto;font-size:10.5px;color:var(--ink3)}
+.fdesc{font-size:11.5px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsig{font:11px/1.45 ui-monospace,Consolas,monospace;color:var(--ink3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fex{font:11px/1.45 ui-monospace,Consolas,monospace;color:#8a94a3;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fempty{padding:16px;text-align:center;color:var(--ink3);font-size:12px}
+.ffoot{border-top:1px solid var(--line2);padding:5px 10px;font-size:10.5px;color:var(--ink3);background:#fbfcfd}
+mark{background:#fff1a8;color:inherit;border-radius:2px;padding:0 1px}
+.fhint{margin:8px 0 0;font-size:11.5px;color:var(--ink3);line-height:1.6}
+.preview{flex:1}
+.preview>.hd{border-radius:10px 10px 0 0}
+.stale{font-size:10.5px;color:#b45309;background:#fff7e6;border:1px solid #f5d9a8;border-radius:20px;padding:0 7px;font-weight:500}
+.stale[hidden]{display:none}
+.btnrow{display:flex;gap:8px}
+.btnrow .btn{flex:1}
+.tabs{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line2);overflow-x:auto;flex:none}
+.tabs:empty{display:none}
+.tab{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 10px;font-size:12px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.tab:hover{border-color:#c9d1dc}
+.tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.pvwrap{flex:1;overflow:auto;min-height:0}
+.pvwrap.emptywrap{display:flex;align-items:center;justify-content:center}
+.empty{text-align:center;color:var(--ink3);font-size:12.5px;padding:30px;line-height:1.9}
+.empty .big{font-size:30px;opacity:.35}
+table.pv{border-collapse:separate;border-spacing:0;min-width:100%;font-size:12px}
+table.pv thead{position:sticky;top:0;z-index:2;background:#f8fafc;box-shadow:0 1px 0 var(--line)}
+table.pv th{padding:6px 10px;text-align:left;font-weight:600;color:var(--ink2);white-space:nowrap;background:#f8fafc}
+table.pv th.th-sort{cursor:pointer;user-select:none}
+table.pv th.th-sort:hover{color:var(--accent)}
+table.pv th .sort{margin-left:5px;font-size:10px;color:#b3bac6}
+table.pv td{padding:5px 10px;border-bottom:1px solid var(--line2);white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;color:#333c4a}
+table.pv tr:hover td{background:#f8fbff}
+table.pv tr.flt th{padding:4px 6px;border-bottom:1px solid var(--line)}
+table.pv tr.flt input{width:100%;min-width:68px;height:24px;border:1px solid var(--line);border-radius:5px;padding:0 6px;font-size:11.5px;outline:0;background:#fff}
+table.pv tr.flt input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+table.pv td.nodata{text-align:center;color:var(--ink3);padding:26px;font-size:12px}
+.pvfoot{display:flex;align-items:center;gap:10px;padding:6px 12px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--ink2);background:#fbfcfd;flex:none}
+.pvfoot .spacer{flex:1}
+.pvfoot .pg{color:var(--ink3)}
+
+/* 函数库管理 */
+.libopen{padding:2px 8px;font-size:11.5px}
+.libmask{position:fixed;inset:0;background:rgba(15,23,42,.42);z-index:80;display:flex;align-items:center;justify-content:center;padding:24px}
+.libmask[hidden]{display:none}
+.libbox{background:#fff;border-radius:12px;width:min(960px,100%);height:min(80vh,740px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #d7dde6;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+.savebox{background:#fff;border-radius:12px;width:min(560px,100%);display:flex;flex-direction:column;overflow:hidden;border:1px solid #d7dde6;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+.savebody{padding:14px;display:flex;flex-direction:column;gap:9px}
+.savelbl{font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:8px}
+.saveprev{max-height:168px;overflow:auto;border:1px solid var(--line2);border-radius:7px;background:#fbfcfd;padding:8px 10px;font:11.5px/1.7 ui-monospace,Consolas,"Microsoft YaHei",monospace;color:#475569;white-space:pre-wrap;word-break:break-word}
+.savewarn{color:#b45309}
+.libhd{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:#f5f7fa;flex:none}
+.libhd b{font-size:13.5px}
+.liblist,.libedit{display:flex;flex-direction:column;min-height:0;flex:1}
+.liblist[hidden],.libedit[hidden]{display:none}
+.libbar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line2);flex-wrap:wrap;flex:none}
+.libinput{flex:1;min-width:180px;height:30px;border:1px solid var(--line);border-radius:7px;padding:0 9px;font-size:12.5px;color:var(--ink);outline:0}
+.libinput:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.libsel{height:30px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:12.5px;padding:0 6px;color:var(--ink);outline:0}
+.libspace{flex:1}
+.libtable{flex:1;overflow:auto;min-height:0}
+.librow{display:grid;grid-template-columns:26px 155px 105px 70px minmax(0,1fr) 92px;align-items:center;gap:6px;padding:5px 12px;border-bottom:1px solid #f1f4f8;font-size:12px}
+.librow:hover{background:#f8fafc}
+.librow.on{background:var(--accent-soft)}
+.librow.libhead{position:sticky;top:0;background:#f8fafc;z-index:2;color:var(--ink3);font-size:11px;border-bottom:1px solid var(--line);padding-top:7px;padding-bottom:7px}
+.librow input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
+.libfn code{font:600 12px/1.2 ui-monospace,Consolas,monospace;color:#1d4ed8}
+.librow .fcat{margin-left:0;background:#f2f4f8;border-radius:4px;padding:1px 5px;color:var(--ink2);font-size:10.5px}
+.libcn{color:var(--ink2)}
+.libdesc{color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.libops{display:flex;gap:2px;justify-content:flex-end}
+.linkbtn{border:0;background:transparent;color:var(--accent);font-size:11.5px;cursor:pointer;padding:2px 4px;border-radius:4px}
+.linkbtn:hover{background:var(--accent-soft)}
+.linkbtn.danger{color:#c0392b}
+.linkbtn.danger:hover{background:#fdecec}
+.libfoot{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--ink3);background:#fbfcfd;flex:none}
+.libempty{padding:30px;text-align:center;color:var(--ink3);font-size:12px}
+.libeditbody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;padding:12px;min-height:0}
+.libeditmain{display:flex;flex-direction:column;gap:8px;min-height:0}
+#libText{flex:1;min-height:0;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12.5px/1.75 ui-monospace,Consolas,"Microsoft YaHei",monospace;resize:none;outline:0;color:var(--ink)}
+#libText:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.libprev{flex:none;max-height:112px;overflow:auto;border:1px solid var(--line2);border-radius:7px;padding:6px 9px;font-size:11.5px;color:var(--ink2);background:#fbfcfd;line-height:1.7}
+.libprev code{font:600 11px/1.2 ui-monospace,Consolas,monospace;color:#1d4ed8;margin-right:5px}
+.liberr{color:#b42318;margin-top:2px}
+.libhelp{border-left:1px solid var(--line2);padding-left:12px;font-size:11.5px;color:var(--ink2);overflow:auto}
+.libhelp p{margin:0 0 8px}
+.libhelp pre{margin:0 0 8px;background:#f6f8fb;border:1px solid var(--line2);border-radius:6px;padding:7px 9px;font:11px/1.6 ui-monospace,Consolas,monospace;color:#334155;white-space:pre-wrap}
+.libhelp code{font:11px ui-monospace,Consolas,monospace;background:#f2f4f8;border-radius:3px;padding:0 3px;color:#334155}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);background:#1f2430;color:#fff;padding:9px 14px;border-radius:8px;font-size:12.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:70vw;z-index:60;box-shadow:0 10px 30px rgba(15,23,42,.25)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.err{background:#b42318}
+.phtip{position:fixed;z-index:90;background:#1f2430;color:#fff;border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.55;box-shadow:0 12px 32px rgba(15,23,42,.28);max-width:340px;pointer-events:none}
+.phtip[hidden]{display:none}
+.phtip .th{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.phtip .th code{font-family:ui-monospace,Consolas,monospace;color:#c7d2fe;font-size:12px}
+.phtip .th span{color:#94a3b8;font-size:10.5px}
+.phtip .td{color:#e2e8f0}
+.phtip .tx{margin-top:5px;padding:4px 7px;background:rgba(255,255,255,.09);border-radius:5px;font-family:ui-monospace,Consolas,monospace;color:#f1f5f9;white-space:pre-wrap;font-size:11px}
+.phtip .tx2{margin-top:4px;font-family:ui-monospace,Consolas,monospace;color:#aab6c8;white-space:pre-wrap;font-size:10.5px}
+.phtip .tx2 b{color:#8ea0bb;font-weight:600}
+.colpanel{position:absolute;z-index:45;width:232px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(15,23,42,.16);display:flex;flex-direction:column;overflow:hidden}
+.colpanel[hidden]{display:none}
+.colpanel ul{list-style:none;margin:0;padding:4px;overflow:auto;max-height:196px}
+.colpanel li{padding:4px 8px;border-radius:5px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden}
+.colpanel li.on,.colpanel li:hover{background:var(--accent-soft)}
+.colpanel li .ct{color:var(--ink3);font-size:10.5px;margin-left:auto}
+.colpanel .cfoot{border-top:1px solid var(--line2);padding:4px 8px;font-size:10.5px;color:var(--ink3);background:#fbfcfd}
+#dropmask{position:fixed;inset:0;display:none;place-items:center;z-index:70;background:rgba(37,99,235,.06);border:2px dashed var(--accent);font-size:15px;color:var(--accent)}
+#dropmask.on{display:grid}
+@media (max-width:1100px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100vh;grid-template-columns:1fr;padding:12px}
+  .col{min-height:340px}
+  .preview{min-height:420px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <div class="col">
+    <section class="card toolbox">
+      <div class="hd">导入 <span class="hint">CSV / XLSX</span></div>
+      <div class="bd">
+        <button class="btn primary wide" id="btnImport">导入表</button>
+        <input type="file" id="fileInput" accept=".csv,.txt,.xlsx" multiple hidden>
+        <label class="field"><span>切换表</span>
+          <select id="tableSelect" disabled><option value="">未导入表</option></select>
+        </label>
+      </div>
+    </section>
+
+    <section class="card tables">
+      <div class="hd">表 <span class="count" id="tableCount">0</span><span class="hint" style="margin-left:auto">可多选</span></div>
+      <div class="bd"><ul class="tlist" id="tableList"></ul></div>
+    </section>
+
+    <section class="card cols">
+      <div class="hd">列 <span class="hint" id="colTitle"></span></div>
+      <div class="bd"><ul class="tlist" id="columnList"></ul></div>
+    </section>
+
+    <section class="card savedm">
+      <div class="hd">我的度量值 <span class="count" id="measCount">0</span>
+        <span class="hint" style="margin-left:auto">点行载入</span>
+      </div>
+      <div class="bd"><ul class="mlist" id="measList"></ul></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card symbols">
+      <div class="hd">常用符号 <span class="hint">点击插入光标处</span></div>
+      <div class="bd"><div class="chips" id="symbolBar"></div></div>
+    </section>
+
+    <section class="card editor">
+      <div class="toolbar">
+        <button class="btn sm" id="btnUndo" disabled title="撤销 (Ctrl+Z)">撤销</button>
+        <button class="btn sm" id="btnRedo" disabled title="重做 (Ctrl+Y)">重做</button>
+        <span class="spacer"></span>
+        <button class="btn sm" id="btnPaste" title="从剪贴板粘贴">粘贴</button>
+        <button class="btn sm" id="btnCopy" title="复制选中内容（无选中则复制全部）">复制</button>
+        <button class="btn sm primary" id="btnSaveMeas" title="保存到「我的度量值」(Ctrl+S)">保存</button>
+      </div>
+      <div class="editor-wrap">
+        <div id="gutter" aria-hidden="true"><div id="gutterInner">1</div></div>
+        <div class="editor-box" id="editorBox">
+          <div id="highlight" aria-hidden="true"><pre id="hlPre"></pre></div>
+          <textarea id="editor" spellcheck="false" wrap="off" placeholder="在这里编写 DAX 表达式…"></textarea>
+          <span id="ruler" aria-hidden="true"></span>
+          <div class="colpanel" id="colPanel" hidden>
+            <ul id="colList"></ul>
+            <div class="cfoot">↑↓ 选择 · Enter 插入 · Esc 关闭</div>
+          </div>
+        </div>
+      </div>
+      <div class="statusbar"><span id="statusText">就绪 · 先导入表</span><span id="statusMeta"></span></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card fsearch">
+      <div class="hd">函数搜索 <span class="hint" id="funcCount"></span>
+        <button class="btn sm libopen" id="btnLib" title="管理函数库：增 / 删 / 查 / 改，支持批量导入导出" style="margin-left:auto">函数库</button>
+      </div>
+      <div class="bd">
+        <div class="searchwrap">
+          <div class="searchbox">
+            <input id="funcSearch" placeholder="如：计算 / calculate" autocomplete="off" spellcheck="false">
+            <span class="kbd">/</span>
+          </div>
+          <div class="fpanel" id="funcPanel" hidden>
+            <ul class="flist" id="funcList"></ul>
+            <div class="fempty" id="funcEmpty" hidden>没有匹配的函数，换个关键词试试</div>
+            <div class="ffoot" id="funcFoot"></div>
+          </div>
+        </div>
+        <p class="fhint">中文或英文关键词 · ↑↓ 选择 · Enter 插入 · Esc 关闭</p>
+      </div>
+    </section>
+
+    <section class="card preview">
+      <div class="hd">结果预览
+        <span class="hint">本地求值 · 支持常用子集</span>
+        <span class="stale" id="staleTag" hidden>DAX 已修改</span>
+        <button class="btn primary sm" id="btnQuery" style="margin-left:auto">查询</button>
+      </div>
+      <div class="tabs" id="previewTabs"></div>
+      <div class="pvwrap emptywrap" id="previewBody">
+        <div class="empty"><div class="big">▦</div><div>导入 CSV / Excel 后，在这里预览数据</div></div>
+      </div>
+      <div class="pvfoot" id="previewFoot"></div>
+    </section>
+  </div>
+
+</div>
+<div id="libMask" class="libmask" hidden>
+  <div class="libbox" role="dialog" aria-modal="true" aria-label="函数库管理">
+    <div class="libhd">
+      <b>函数库</b><span class="hint" id="libCount"></span>
+      <span style="flex:1"></span>
+      <span class="hint" id="libCustom" hidden>已自定义</span>
+      <button class="btn sm" id="libClose" title="关闭 (Esc)">关闭</button>
+    </div>
+
+    <div class="liblist" id="libListView">
+      <div class="libbar">
+        <input id="libSearch" class="libinput" placeholder="查：函数名 / 中文名 / 说明 / 关键词" autocomplete="off" spellcheck="false">
+        <select id="libCat" class="libsel"><option value="">全部分类</option></select>
+        <span class="libspace"></span>
+        <button class="btn sm" id="libNew">新增</button>
+        <button class="btn sm" id="libBatch">批量编辑</button>
+        <button class="btn sm" id="libImp">导入</button>
+        <button class="btn sm" id="libExp">导出</button>
+        <button class="btn sm danger" id="libDel">删除所选</button>
+        <button class="btn sm" id="libReset">恢复内置</button>
+      </div>
+      <div class="libtable">
+        <div class="librow libhead">
+          <label><input type="checkbox" id="libAll"></label>
+          <span>函数</span><span>中文名</span><span>分类</span><span>说明</span><span></span>
+        </div>
+        <div id="libRows"></div>
+      </div>
+      <div class="libfoot">
+        <span id="libSelInfo">未选择</span>
+        <span style="flex:1"></span>
+        <span class="hint">改动保存在本机浏览器 · 换电脑请用「导出 / 导入」</span>
+      </div>
+    </div>
+
+    <div class="libedit" id="libEditView" hidden>
+      <div class="libbar">
+        <b id="libEditTitle">新增函数</b>
+        <span class="hint" id="libEditHint"></span>
+        <span class="libspace"></span>
+        <span id="libPolicyWrap"><select id="libPolicy" class="libsel" title="同名函数的处理方式">
+          <option value="skip">同名跳过</option>
+          <option value="over">同名覆盖</option>
+        </select></span>
+        <button class="btn sm" id="libFileBtn">读取文件…</button>
+        <button class="btn sm" id="libEditBack">返回列表</button>
+        <button class="btn sm primary" id="libSave">保存</button>
+      </div>
+      <div class="libeditbody">
+        <div class="libeditmain">
+          <textarea id="libText" spellcheck="false" placeholder="名称：求和&#10;说明：对一列数值求和&#10;函数：SUM(&lt;列&gt;)"></textarea>
+          <div class="libprev" id="libPrev"></div>
+        </div>
+        <div class="libhelp">
+          <p><b>固定格式</b>（每条至少三行，多条之间空一行）</p>
+          <pre>名称：求和
+说明：对一列数值求和
+函数：SUM(&lt;列&gt;)</pre>
+          <p>可选字段：<br><code>分类：数学</code><br><code>关键词：合计、加总</code><br><code>示例：'销售明细'[金额]</code></p>
+          <p>多个示例用 <code>|</code> 分隔；<code>&lt;列&gt;</code> 会自动变成参数占位符，写几个就生成几个。</p>
+          <p>三行写一条，也可以压成一行：<br><code>名称：求和 说明：对一列求和 函数：SUM(&lt;列&gt;)</code></p>
+          <p class="hint">「函数」是必填项；只写中文名 + 函数也能保存。</p>
+        </div>
+      </div>
+      <input type="file" id="libFile" accept=".txt,.csv,.md" hidden>
+    </div>
+  </div>
+</div>
+<div id="measMask" class="libmask" hidden>
+  <div class="savebox" role="dialog" aria-modal="true" aria-label="保存度量值">
+    <div class="libhd">
+      <b>保存度量值</b><span class="hint" id="measHint"></span>
+      <span style="flex:1"></span>
+      <button class="btn sm" id="measCancel" title="取消 (Esc)">取消</button>
+      <button class="btn sm primary" id="measSave" title="保存 (Enter)">保存</button>
+    </div>
+    <div class="savebody">
+      <label class="savelbl" for="measName">名称</label>
+      <input id="measName" class="libinput" placeholder="如：庫存周轉次數" autocomplete="off" spellcheck="false">
+      <div class="saveprev" id="measPrev"></div>
+      <div class="hint">保存在本机浏览器 · 同名会覆盖 · 点列表里的行可载回编辑栏</div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="phTip" class="phtip" hidden></div>
+<div id="dropmask"><div>松开鼠标导入 CSV / XLSX</div></div>
+
+<script>
+'use strict';
+
+const MAX_ROWS = 20000;
+const PAGE_SIZE = 50;
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const state = {
+  tables: [],
+  current: null,
+  selected: new Set(),
+  tab: null,
+  sort: {},
+  filter: {},
+  page: {},
+  seq: 0,
+  result: null,
+  dirty: false
+};
+
+/* ---------- 提示 ---------- */
+let toastTimer = null;
+function toast(msg, kind) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'show' + (kind ? ' ' + kind : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3600);
+}
+function setStatus(text, meta) {
+  $('#statusText').textContent = text;
+  if (meta !== undefined) $('#statusMeta').textContent = meta;
+}
+
+/* ---------- CSV ---------- */
+function countDelims(line, d) {
+  let n = 0, q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') q = !q;
+    else if (!q && ch === d) n++;
+  }
+  return n;
+}
+function detectDelimiter(text) {
+  const sample = text.split(/\r?\n/).filter((l) => l.trim()).slice(0, 6);
+  const cands = [',', ';', '\t', '|'];
+  let best = ',', bestScore = -1;
+  for (const d of cands) {
+    let total = 0, hits = 0;
+    for (const line of sample) {
+      const n = countDelims(line, d);
+      total += n;
+      if (n > 0) hits++;
+    }
+    const score = hits === 0 ? -1 : total + hits * 3;
+    if (score > bestScore) { bestScore = score; best = d; }
+  }
+  return best;
+}
+function parseCsv(text, delim) {
+  const d = delim || detectDelimiter(text);
+  const rows = [];
+  let row = [], field = '', inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQ = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      inQ = true;
+    } else if (ch === d) {
+      row.push(field); field = '';
+    } else if (ch === '\n') {
+      row.push(field); rows.push(row); row = []; field = '';
+    } else if (ch === '\r') {
+      if (text[i + 1] !== '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  while (rows.length && rows[rows.length - 1].every((v) => v === '')) rows.pop();
+  return rows;
+}
+function decodeBuffer(buf) {
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch (e) {
+    try { text = new TextDecoder('gbk').decode(buf); }
+    catch (e2) { text = new TextDecoder('utf-8').decode(buf); }
+  }
+  return text.replace(/^\uFEFF/, '');
+}
+
+/* ---------- ZIP / XLSX ---------- */
+async function inflateRaw(data) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持解压（需要 DecompressionStream）');
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function unzip(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const dec = new TextDecoder('utf-8');
+  let eocd = -1;
+  const min = Math.max(0, u8.length - 65557);
+  for (let i = u8.length - 22; i >= min; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('不是有效的 ZIP/xlsx 文件');
+  const total = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const map = new Map();
+  for (let n = 0; n < total; n++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const csize = dv.getUint32(off + 20, true);
+    const nlen = dv.getUint16(off + 28, true);
+    const elen = dv.getUint16(off + 30, true);
+    const clen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = dec.decode(u8.subarray(off + 46, off + 46 + nlen));
+    const lnlen = dv.getUint16(lho + 26, true);
+    const lelen = dv.getUint16(lho + 28, true);
+    const start = lho + 30 + lnlen + lelen;
+    map.set(name, { method, data: u8.subarray(start, start + csize) });
+    off += 46 + nlen + elen + clen;
+  }
+  return map;
+}
+function decodeXml(s) {
+  return String(s).replace(/&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, (m, g) => {
+    if (g === 'amp') return '&';
+    if (g === 'lt') return '<';
+    if (g === 'gt') return '>';
+    if (g === 'quot') return '"';
+    if (g === 'apos') return "'";
+    if (g[0] === '#') {
+      const code = (g[1] === 'x' || g[1] === 'X') ? parseInt(g.slice(2), 16) : parseInt(g.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return m;
+  });
+}
+function parseAttrs(s) {
+  const out = {};
+  const re = /([A-Za-z_][\w:.-]*)\s*=\s*"([^"]*)"/g;
+  let m;
+  while ((m = re.exec(s))) out[m[1]] = m[2];
+  return out;
+}
+function textOf(body) {
+  const m = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body);
+  return m ? decodeXml(m[1]) : '';
+}
+function textRuns(inner) {
+  const clean = inner.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '');
+  let s = '', m;
+  const re = /<t\b[^>]*>([\s\S]*?)<\/t>/g;
+  while ((m = re.exec(clean))) s += decodeXml(m[1]);
+  return s;
+}
+function colIndex(ref) {
+  const m = /^([A-Z]+)/.exec(ref || '');
+  if (!m) return -1;
+  let n = 0;
+  for (const ch of m[1]) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+function serialToIso(n) {
+  if (!Number.isFinite(n)) return '';
+  const ms = Math.round((n - 25569) * 86400000);
+  const d = new Date(ms);
+  const pad = (x) => String(x).padStart(2, '0');
+  let s = d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  const frac = n - Math.floor(n);
+  if (frac > 0) s += ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+  return s;
+}
+function isDateFormat(code) {
+  const c = code.replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').replace(/\\./g, '');
+  return /[ymdhs]/i.test(c) && !/general/i.test(c);
+}
+function parseDateStyles(xml) {
+  const custom = {};
+  let m;
+  const fre = /<numFmt\b([^>]*)\/>/g;
+  while ((m = fre.exec(xml))) {
+    const a = parseAttrs(m[1]);
+    if (a.numFmtId) custom[a.numFmtId] = a.formatCode || '';
+  }
+  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml);
+  const ids = [];
+  if (xfs) {
+    const re = /<xf\b([^>]*?)\/?>/g;
+    let x;
+    while ((x = re.exec(xfs[1]))) ids.push(parseAttrs(x[1]).numFmtId || '0');
+  }
+  const builtin = new Set(['14', '15', '16', '17', '18', '19', '20', '21', '22', '45', '46', '47']);
+  const cache = new Map();
+  return (s) => {
+    if (s === undefined || s === '' || s === null) return false;
+    const i = Number(s);
+    if (!Number.isFinite(i) || i >= ids.length) return false;
+    if (cache.has(i)) return cache.get(i);
+    const id = String(ids[i]);
+    const isDate = builtin.has(id) || (custom[id] ? isDateFormat(custom[id]) : false);
+    cache.set(i, isDate);
+    return isDate;
+  };
+}
+function parseSheet(xml, shared, isDateStyle) {
+  const rows = [];
+  const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
+  let rm;
+  while ((rm = rowRe.exec(xml))) {
+    const inner = rm[1];
+    const cells = [];
+    let next = 0;
+    const cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+    let cm;
+    while ((cm = cellRe.exec(inner))) {
+      const attrs = parseAttrs(cm[1]);
+      let col = attrs.r ? colIndex(attrs.r) : next;
+      if (col < 0) col = next;
+      next = col + 1;
+      const type = attrs.t || 'n';
+      const body = cm[2] || '';
+      let value = '';
+      if (type === 's') {
+        const idx = Number(textOf(body));
+        value = Number.isFinite(idx) ? (shared[idx] === undefined ? '' : shared[idx]) : '';
+      } else if (type === 'inlineStr') {
+        value = textRuns(body);
+      } else if (type === 'str') {
+        value = textOf(body);
+      } else if (type === 'b') {
+        value = textOf(body) === '1';
+      } else if (type === 'e') {
+        value = textOf(body);
+      } else {
+        const raw = textOf(body);
+        if (raw !== '') {
+          const num = Number(raw);
+          if (Number.isFinite(num) && isDateStyle(attrs.s)) value = serialToIso(num);
+          else value = Number.isFinite(num) ? num : raw;
+        }
+      }
+      cells[col] = value;
+    }
+    if (cells.length) {
+      const out = new Array(cells.length);
+      for (let i = 0; i < cells.length; i++) out[i] = cells[i] === undefined ? '' : cells[i];
+      rows.push(out);
+    }
+  }
+  return rows;
+}
+function sheetPath(target, idx) {
+  if (!target) return 'xl/worksheets/sheet' + idx + '.xml';
+  let p = target.replace(/\\/g, '/');
+  if (p.startsWith('/')) p = p.slice(1);
+  if (!p.startsWith('xl/')) p = 'xl/' + p;
+  return p;
+}
+async function readXlsx(file, headerMode) {
+  const u8 = new Uint8Array(await file.arrayBuffer());
+  const entries = await unzip(u8);
+  const dec = new TextDecoder('utf-8');
+  const read = async (name) => {
+    const e = entries.get(name);
+    if (!e) return null;
+    const bytes = e.method === 0 ? e.data : await inflateRaw(e.data);
+    return dec.decode(bytes);
+  };
+  const workbookXml = await read('xl/workbook.xml');
+  if (!workbookXml) throw new Error('不是有效的 .xlsx（缺少 workbook.xml）');
+  const relsXml = await read('xl/_rels/workbook.xml.rels');
+  const rels = {};
+  if (relsXml) {
+    const re = /<Relationship\b([^>]*?)\/?>/g;
+    let m;
+    while ((m = re.exec(relsXml))) {
+      const a = parseAttrs(m[1]);
+      if (a.Id && a.Target) rels[a.Id] = a.Target;
+    }
+  }
+  const sharedXml = await read('xl/sharedStrings.xml');
+  const shared = [];
+  if (sharedXml) {
+    const re = /<si\b[^>]*>([\s\S]*?)<\/si>/g;
+    let m;
+    while ((m = re.exec(sharedXml))) shared.push(textRuns(m[1]));
+  }
+  const stylesXml = await read('xl/styles.xml');
+  const isDateStyle = stylesXml ? parseDateStyles(stylesXml) : () => false;
+
+  const sheets = [];
+  const sheetRe = /<sheet\b([^>]*?)\/?>/g;
+  let sm, idx = 0;
+  while ((sm = sheetRe.exec(workbookXml))) {
+    const a = parseAttrs(sm[1]);
+    if (!a.name) continue;
+    idx++;
+    sheets.push({ name: decodeXml(a.name), path: sheetPath(a['r:id'] ? rels[a['r:id']] : '', idx) });
+  }
+
+  const out = [];
+  for (const sh of sheets) {
+    const xml = await read(sh.path);
+    if (!xml) continue;
+    const rows = parseSheet(xml, shared, isDateStyle);
+    if (!rows.length) continue;
+    if (!detectHeader(rows)) throw new Error('工作表「' + sh.name + '」未检测到表头，已拒绝导入');
+    const table = makeTable(sh.name, rows, file.name + ' / ' + sh.name);
+    if (table) out.push(table);
+  }
+  return out;
+}
+
+/* ---------- 模型 ---------- */
+const NUM_RE = /^[-+]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?$/;
+const DATE_RE = /^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+function isNumeric(s) { return !!s && NUM_RE.test(s) && /\d/.test(s); }
+function isDateLike(s) { return DATE_RE.test(s); }
+function normDate(v) {
+  const s = String(v == null ? '' : v).trim();
+  const m = DATE_RE.exec(s);
+  if (!m) return s;
+  const pad = (x) => String(x).padStart(2, '0');
+  let out = m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
+  if (m[4]) out += ' ' + pad(m[4]) + ':' + m[5] + ':' + (m[6] || '00');
+  return out;
+}
+function inferColumn(data, idx) {
+  let checked = 0, num = 0, dt = 0;
+  for (const r of data) {
+    const v = r[idx];
+    if (v === '' || v === null || v === undefined) continue;
+    checked++;
+    const s = String(v).trim();
+    if (isNumeric(s)) num++;
+    else if (isDateLike(s)) dt++;
+    else return 'text';
+    if (checked >= 200) break;
+  }
+  if (!checked) return 'text';
+  if (num === checked) return 'number';
+  if (dt === checked) return 'date';
+  return 'text';
+}
+function detectHeader(rows) {
+  if (rows.length < 2) return true;
+  const first = rows[0] || [];
+  const body = rows.slice(1, 41);
+  for (const v of first) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) continue;
+    if (isNumeric(s) || isDateLike(s)) return false;
+  }
+  for (const v of first) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) continue;
+    if (body.some((r) => r.some((c) => String(c == null ? '' : c).trim() === s))) return false;
+  }
+  return true;
+}
+function makeTable(name, rows, source) {
+  const clean = rows.filter((r) => r && r.some((v) => v !== '' && v !== null && v !== undefined));
+  if (!clean.length) return null;
+  const width = clean.reduce((w, r) => Math.max(w, r.length), 0);
+  const header = [];
+  const used = new Map();
+  for (let i = 0; i < width; i++) {
+    let h = String(clean[0][i] == null ? '' : clean[0][i]).trim();
+    if (!h) h = '列' + (i + 1);
+    if (used.has(h)) {
+      const n = used.get(h) + 1;
+      used.set(h, n);
+      h = h + '_' + n;
+    } else {
+      used.set(h, 1);
+    }
+    header.push({ name: h, type: 'text' });
+  }
+  let data = clean.slice(1).map((r) => {
+    const out = new Array(width);
+    for (let i = 0; i < width; i++) out[i] = (r[i] === undefined || r[i] === null) ? '' : r[i];
+    return out;
+  });
+  const truncated = data.length > MAX_ROWS;
+  if (truncated) data = data.slice(0, MAX_ROWS);
+  header.forEach((c, i) => {
+    c.type = inferColumn(data, i);
+    if (c.type === 'date') data.forEach((r) => { r[i] = normDate(r[i]); });
+  });
+  return { name: name || '表', columns: header, rows: data, truncated, source: source || '' };
+}
+
+/* ---------- 渲染 ---------- */
+function activeTable() { return state.result; }
+function setCurrent(id) {
+  if (!id) return;
+  state.current = id;
+  renderTables();
+  renderColumns();
+  const sel = $('#tableSelect');
+  if (sel.value !== id) sel.value = id;
+}
+function removeTable(id) {
+  const t = state.tables.find((x) => x.id === id);
+  if (!t) return false;
+  state.tables = state.tables.filter((x) => x.id !== id);
+  state.selected.delete(id);
+  delete state.sort[id];
+  delete state.filter[id];
+  delete state.page[id];
+  if (state.current === id) state.current = state.tables.length ? state.tables[0].id : null;
+  renderAll();
+  setStatus('已移除表 ' + t.name + (state.tables.length ? '（剩 ' + state.tables.length + ' 张）' : ''),
+    state.tables.length + ' 张表 · ' + state.tables.reduce((n, x) => n + x.rows.length, 0).toLocaleString() + ' 行');
+  toast('已移除表「' + t.name + '」');
+  return true;
+}
+function renderTableSelect() {
+  const sel = $('#tableSelect');
+  sel.innerHTML = '';
+  if (!state.tables.length) {
+    sel.innerHTML = '<option value="">未导入表</option>';
+    sel.disabled = true;
+    return;
+  }
+  sel.disabled = false;
+  for (const t of state.tables) {
+    const o = document.createElement('option');
+    o.value = t.id;
+    o.textContent = t.name + ' · ' + t.rows.length.toLocaleString() + ' 行';
+    sel.appendChild(o);
+  }
+  if (state.current) sel.value = state.current;
+}
+function renderTables() {
+  const list = $('#tableList');
+  $('#tableCount').textContent = state.tables.length;
+  if (!state.tables.length) {
+    list.innerHTML = '<li class="placeholder">还没有表，点击上方「导入表」</li>';
+    return;
+  }
+  list.innerHTML = state.tables.map((t) =>
+    '<li class="titem' + (t.id === state.current ? ' cur' : '') + '" data-id="' + t.id + '" title="' + esc(t.name) + '">' +
+      '<input type="checkbox" class="tcheck" ' + (state.selected.has(t.id) ? 'checked' : '') + '>' +
+      '<span class="nm">' + esc(t.name) + '</span>' +
+      '<span class="meta">' + t.rows.length.toLocaleString() + ' 行</span>' +
+      '<button class="copybtn" data-copy="' + esc("'" + t.name + "'") + '" title="复制表引用 ' + esc("'" + t.name + "'") + '">⧉</button>' +
+      '<button class="delbtn" data-del="' + t.id + '" title="移除表 ' + esc(t.name) + '">×</button>' +
+    '</li>'
+  ).join('');
+}
+function daxRef(table, col) {
+  return "'" + String(table).replace(/'/g, "''") + "'[" + col + "]";
+}
+function renderColumns() {
+  const list = $('#columnList');
+  const cur = state.tables.find((x) => x.id === state.current);
+  const checked = state.tables.filter((t) => state.selected.has(t.id));
+  const groups = checked.length ? checked : (cur ? [cur] : []);
+  $('#colTitle').textContent = groups.length ? '· ' + groups.length + ' 张表' : '';
+  if (!groups.length) {
+    list.innerHTML = '<li class="placeholder">先导入并选择一张表</li>';
+    return;
+  }
+  list.innerHTML = groups.map((t) => {
+    const head = '<li class="cgroup" data-table="' + esc(t.name) + '">' + esc(t.name) + '</li>';
+    const rows = t.columns.map((c) => {
+      const label = c.type === 'number' ? '数值' : c.type === 'date' ? '日期' : '文本';
+      const ref = daxRef(t.name, c.name);
+      return '<li class="citem" data-table="' + esc(t.name) + '" data-name="' + esc(c.name) + '" title="' +
+        esc(label) + '，点击插入 ' + esc(ref) + '">' +
+        '<span class="badge ' + c.type + '">' + (c.type === 'number' ? '#' : c.type === 'date' ? 'D' : 'T') + '</span>' +
+        '<span class="nm">' + esc(c.name) + '</span>' +
+        '<button class="copybtn" data-copy="' + esc(ref) + '" title="复制列引用 ' + esc(ref) + '">⧉</button>' +
+      '</li>';
+    }).join('');
+    return head + rows;
+  }).join('');
+}
+function renderTabs() {
+  const host = $('#previewTabs');
+  host.innerHTML = '';
+  const r = state.result;
+  if (!r) return;
+  host.innerHTML = '<button class="tab active" title="' + r.rows.length.toLocaleString() + ' 行 · ' +
+    r.columns.length + ' 列">' + esc(r.name) + '</button>';
+}
+function renderPreview() {
+  const host = $('#previewBody');
+  const t = activeTable();
+  if (!t) {
+    host.className = 'pvwrap emptywrap';
+    host.innerHTML = '<div class="empty"><div class="big">▦</div><div>' +
+      (state.tables.length ? '写 DAX，点右上角「查询」查看结果预览' : '导入 CSV / Excel 后开始') +
+      '</div></div>';
+    $('#previewFoot').innerHTML = '';
+    return;
+  }
+  host.className = 'pvwrap';
+  const sort = state.sort[t.id];
+  const f = state.filter[t.id] || {};
+  host.innerHTML =
+    '<table class="pv"><thead>' +
+      '<tr>' + t.columns.map((c, i) =>
+        '<th class="th-sort" data-col="' + i + '">' + esc(c.name) +
+        '<span class="sort">' + (sort && sort.col === i ? (sort.dir > 0 ? '▲' : '▼') : '⇅') + '</span></th>'
+      ).join('') + '</tr>' +
+      '<tr class="flt">' + t.columns.map((c, i) =>
+        '<th><input data-col="' + i + '" value="' + esc(f[i] || '') + '" placeholder="筛选"></th>'
+      ).join('') + '</tr>' +
+    '</thead><tbody></tbody></table>';
+  refreshRows();
+}
+function fmtCell(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) return '';
+    return String(Math.round(v * 1e6) / 1e6);
+  }
+  return String(v);
+}
+function cmpCell(a, b, type) {
+  const ea = a === '' || a === null || a === undefined;
+  const eb = b === '' || b === null || b === undefined;
+  if (ea && eb) return 0;
+  if (ea) return 1;
+  if (eb) return -1;
+  if (type === 'number') {
+    const na = Number(String(a).replace(/,/g, ''));
+    const nb = Number(String(b).replace(/,/g, ''));
+    if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+  }
+  if (type === 'date') {
+    return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+  }
+  return String(a).localeCompare(String(b), 'zh-CN');
+}
+function refreshRows() {
+  const host = $('#previewBody');
+  const t = activeTable();
+  const tbody = host.querySelector('tbody');
+  if (!t || !tbody) return;
+  const f = state.filter[t.id] || {};
+  const keys = Object.keys(f).filter((k) => f[k]);
+  let rows = t.rows;
+  if (keys.length) {
+    const needles = keys.map((k) => [Number(k), String(f[k]).toLowerCase()]);
+    rows = rows.filter((r) => needles.every((p) => String(r[p[0]] == null ? '' : r[p[0]]).toLowerCase().indexOf(p[1]) !== -1));
+  }
+  const sort = state.sort[t.id];
+  if (sort) {
+    const type = t.columns[sort.col] ? t.columns[sort.col].type : 'text';
+    rows = rows.slice().sort((a, b) => cmpCell(a[sort.col], b[sort.col], type) * (sort.dir || 1));
+  }
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  let page = state.page[t.id] || 1;
+  if (page > pages) page = pages;
+  if (page < 1) page = 1;
+  state.page[t.id] = page;
+  const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  if (!slice.length) {
+    tbody.innerHTML = '<tr><td class="nodata" colspan="' + t.columns.length + '">没有匹配的数据</td></tr>';
+  } else {
+    tbody.innerHTML = slice.map((r) =>
+      '<tr>' + t.columns.map((c, i) => {
+        const text = fmtCell(r[i]);
+        return '<td title="' + esc(text) + '">' + esc(text) + '</td>';
+      }).join('') + '</tr>'
+    ).join('');
+  }
+  $('#previewFoot').innerHTML =
+    '<span>共 ' + rows.length.toLocaleString() + ' 行' + (t.truncated ? '（已截断至 2 万行）' : '') + '</span>' +
+    '<span class="spacer"></span>' +
+    '<button class="btn sm" data-pg="prev"' + (page <= 1 ? ' disabled' : '') + '>上一页</button>' +
+    '<span class="pg">第 ' + page + ' / ' + pages + ' 页</span>' +
+    '<button class="btn sm" data-pg="next"' + (page >= pages ? ' disabled' : '') + '>下一页</button>';
+}
+function updateStale() {
+  const tag = $('#staleTag');
+  if (tag) tag.hidden = !(state.dirty && state.result);
+}
+/* ---------- DAX 迷你求值器（子集） ---------- */
+const DAX_PREC = { '||': 1, '&&': 2, '=': 3, '<>': 3, '<': 3, '>': 3, '<=': 3, '>=': 3, '&': 4, '+': 5, '-': 5, '*': 6, '/': 6 };
+
+function daxTokens(src) {
+  const out = [];
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === ' ' || c === '\t' || c === '\r' || c === '\n') { i++; continue; }
+    if (c === '-' && src[i + 1] === '-') { const j = src.indexOf('\n', i); i = j < 0 ? n : j; continue; }
+    if (c === '/' && src[i + 1] === '/') { const j = src.indexOf('\n', i); i = j < 0 ? n : j; continue; }
+    if (c === '/' && src[i + 1] === '*') { const j = src.indexOf('*/', i + 2); i = j < 0 ? n : j + 2; continue; }
+    if (c === "'") {
+      let j = i + 1, s = '';
+      while (j < n) {
+        if (src[j] === "'") {
+          if (src[j + 1] === "'") { s += "'"; j += 2; continue; }
+          j++;
+          break;
+        }
+        s += src[j++];
+      }
+      out.push({ t: 'table', v: s });
+      i = j;
+      continue;
+    }
+    if (c === '"') {
+      let j = i + 1, s = '';
+      while (j < n) {
+        if (src[j] === '"') {
+          if (src[j + 1] === '"') { s += '"'; j += 2; continue; }
+          j++;
+          break;
+        }
+        s += src[j++];
+      }
+      out.push({ t: 'str', v: s });
+      i = j;
+      continue;
+    }
+    if (c === '[') {
+      const j = src.indexOf(']', i);
+      if (j < 0) throw new Error('列名缺少 ]');
+      out.push({ t: 'col', v: src.slice(i + 1, j) });
+      i = j + 1;
+      continue;
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1]))) {
+      let j = i;
+      while (j < n && /[0-9.]/.test(src[j])) j++;
+      out.push({ t: 'num', v: Number(src.slice(i, j)) });
+      i = j;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i + 1;
+      while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      out.push({ t: 'ident', v: src.slice(i, j) });
+      i = j;
+      continue;
+    }
+    const two = src.slice(i, i + 2);
+    if (two === '<=' || two === '>=' || two === '<>' || two === '&&' || two === '||') {
+      out.push({ t: 'op', v: two });
+      i += 2;
+      continue;
+    }
+    if ('+-*/&=<>(),;'.indexOf(c) !== -1) { out.push({ t: 'op', v: c }); i++; continue; }
+    throw new Error('无法识别的字符：' + c);
+  }
+  return out;
+}
+
+function daxParseTokens(toks) {
+  let p = 0;
+  const peek = () => toks[p];
+  const take = () => toks[p++];
+  const isOp = (v) => peek() && peek().t === 'op' && peek().v === v;
+  function expect(v) {
+    const t = peek();
+    if (!t || t.v !== v) throw new Error('语法错误：期望「' + v + '」' + (t ? '，实际「' + (t.v || t.t) + '」' : '，已到结尾'));
+    p++;
+  }
+  function parseArgs() {
+    const args = [];
+    if (isOp(')')) { p++; return args; }
+    for (;;) {
+      args.push(parseExpr(1));
+      if (isOp(',')) { p++; continue; }
+      expect(')');
+      return args;
+    }
+  }
+  function parsePrimary() {
+    const t = take();
+    if (!t) throw new Error('表达式不完整');
+    if (t.t === 'num') return { k: 'num', v: t.v };
+    if (t.t === 'str') return { k: 'str', v: t.v };
+    if (t.t === 'table') {
+      if (peek() && peek().t === 'col') { const c = take(); return { k: 'col', table: t.v, name: c.v }; }
+      return { k: 'tref', name: t.v };
+    }
+    if (t.t === 'col') return { k: 'col', table: null, name: t.v };
+    if (t.t === 'ident') {
+      const up = t.v.toUpperCase();
+      if (up === 'TRUE' || up === 'FALSE') return { k: 'bool', v: up === 'TRUE' };
+      if (isOp('(')) { p++; return { k: 'call', name: t.v, args: parseArgs() }; }
+      // 不加引号的 表[列] 也认（product_inventory_turnover[amount]）
+      if (peek() && peek().t === 'col') { const c = take(); return { k: 'col', table: t.v, name: c.v }; }
+      return { k: 'name', v: t.v };
+    }
+    if (t.t === 'op' && t.v === '(') {
+      const e = parseExpr(1);
+      expect(')');
+      return e;
+    }
+    if (t.t === 'op' && (t.v === '-' || t.v === '+')) return { k: 'un', op: t.v, e: parsePrimary() };
+    throw new Error('无法解析的记号：' + (t.v || t.t));
+  }
+  function parseExpr(minPrec) {
+    let left = parsePrimary();
+    for (;;) {
+      const t = peek();
+      if (!t || t.t !== 'op') break;
+      const prec = DAX_PREC[t.v];
+      if (prec === undefined || prec < minPrec) break;
+      p++;
+      left = { k: 'bin', op: t.v, l: left, r: parseExpr(prec + 1) };
+    }
+    return left;
+  }
+  const ast = parseExpr(1);
+  if (p < toks.length) throw new Error('查询末尾有多余内容：「' + (toks[p].v || toks[p].t) + '」');
+  return ast;
+}
+function daxParse(src) {
+  return daxParseTokens(daxTokens(src));
+}
+function daxParseQuery(src) { return daxParseQueryToks(daxTokens(src)); }
+function daxParseQueryToks(toks) {
+  let p = 0;
+  const up = (t) => (t && t.t === 'ident' ? t.v.toUpperCase() : '');
+  const vars = [];
+  while (up(toks[p]) === 'VAR') {
+    p++;
+    const nameTok = toks[p];
+    if (!nameTok || nameTok.t !== 'ident') throw new Error('VAR 后面需要变量名');
+    p++;
+    if (!(toks[p] && toks[p].t === 'op' && toks[p].v === '=')) throw new Error('VAR ' + nameTok.v + ' 缺少 =');
+    p++;
+    const start = p;
+    let depth = 0;
+    while (p < toks.length) {
+      const t = toks[p];
+      if (t.t === 'op' && t.v === '(') depth++;
+      else if (t.t === 'op' && t.v === ')') depth--;
+      if (depth === 0 && t.t === 'ident' && (t.v.toUpperCase() === 'VAR' || t.v.toUpperCase() === 'RETURN')) break;
+      p++;
+    }
+    if (p === start) throw new Error('VAR ' + nameTok.v + ' 缺少表达式');
+    vars.push({ name: nameTok.v, ast: daxParseTokens(toks.slice(start, p)) });
+  }
+  if (up(toks[p]) === 'RETURN') {
+    if (!vars.length) throw new Error('RETURN 前需要先写 VAR');
+    p++;
+  } else if (vars.length) {
+    throw new Error('VAR 之后需要 RETURN');
+  }
+  if (p >= toks.length) throw new Error('查询不完整');
+  return { vars, ast: daxParseTokens(toks.slice(p)) };
+}
+
+/* ---------- DEFINE MEASURE 块 ---------- */
+function daxParseDefine(toks) {
+  const up = (t) => (t && t.t === 'ident' ? t.v.toUpperCase() : '');
+  let depth = 0;
+  let ev = -1;
+  for (let i = 1; i < toks.length; i++) {
+    const t = toks[i];
+    if (t.t === 'op' && t.v === '(') depth++;
+    else if (t.t === 'op' && t.v === ')') depth--;
+    else if (depth === 0 && up(t) === 'EVALUATE') { ev = i; break; }
+  }
+  if (ev < 0) throw new Error('DEFINE 之后需要 EVALUATE，格式：DEFINE MEASURE \'表\'[度量名] = 表达式 EVALUATE ...');
+  const segs = [];
+  let cur = null;
+  depth = 0;
+  for (let i = 1; i < ev; i++) {
+    const t = toks[i];
+    if (t.t === 'op' && t.v === '(') depth++;
+    else if (t.t === 'op' && t.v === ')') depth--;
+    else if (depth === 0 && up(t) === 'MEASURE') { cur = []; segs.push(cur); continue; }
+    if (!cur) throw new Error('DEFINE 之后只支持 MEASURE，实际是「' + (t.v || t.t) + '」');
+    cur.push(t);
+  }
+  if (!segs.length) throw new Error('DEFINE 后面需要至少一个 MEASURE');
+  const measures = {};
+  for (const seg of segs) {
+    const m = daxParseMeasure(seg);
+    const key = m.name.toLowerCase();
+    if (measures[key]) throw new Error('度量重复定义：' + m.name);
+    measures[key] = m;
+  }
+  return { measures, body: toks.slice(ev + 1) };
+}
+function daxParseMeasure(seg) {
+  if (!seg.length) throw new Error('MEASURE 后面需要「表名[度量名] = 表达式」');
+  let p = 0;
+  const head = seg[p];
+  if (head.t !== 'table' && head.t !== 'ident') throw new Error('MEASURE 后面需要表名，例如 MEASURE \'表\'[度量名] = SUM(\'表\'[列])');
+  const tableName = head.v;
+  p++;
+  const nameTok = seg[p];
+  if (!nameTok || nameTok.t !== 'col') throw new Error('MEASURE ' + tableName + ' 后面需要 [度量名]');
+  p++;
+  const eq = seg[p];
+  if (!eq || eq.t !== 'op' || eq.v !== '=') throw new Error('度量 ' + nameTok.v + ' 缺少 =');
+  p++;
+  if (p >= seg.length) throw new Error('度量 ' + nameTok.v + ' 缺少表达式');
+  const t = daxTable(tableName);
+  return { table: t.name, name: nameTok.v, ast: daxParseTokens(seg.slice(p)) };
+}
+function daxTable(name) {
+  const t = state.tables.find((x) => x.name.toLowerCase() === String(name).toLowerCase());
+  if (!t) throw new Error('找不到表：' + name);
+  return { kind: 'table', name: t.name, columns: t.columns.map((c) => c.name), rows: t.rows };
+}
+function daxStr(v) { return v === null || v === undefined ? '' : String(v); }
+function daxDateVal(v) {
+  const s = daxStr(v).trim();
+  const m = /^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  const d = new Date(s);
+  if (isNaN(d.getTime())) throw new Error('需要日期值：' + s);
+  return d;
+}
+function daxDateStr(d) {
+  const p2 = (x) => String(x).padStart(2, '0');
+  return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+}
+function daxAddMonths(d, n) {
+  const day = d.getDate();
+  const dt = new Date(d.getFullYear(), d.getMonth() + n, 1, d.getHours(), d.getMinutes(), d.getSeconds());
+  const last = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+  dt.setDate(Math.min(day, last));
+  return dt;
+}
+function daxNum(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  const n = Number(v);
+  if (!Number.isFinite(n)) throw new Error('需要数值，实际是：' + v);
+  return n;
+}
+function daxEq(a, b) {
+  if ((a === null || a === undefined || a === '') && (b === null || b === undefined || b === '')) return true;
+  if (a === null || a === undefined || b === null || b === undefined) return false;
+  if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b);
+  return String(a) === String(b);
+}
+function daxSubCtx(ctx, row) {
+  return { filters: ctx.filters, vars: ctx.vars, row: row || null, measures: ctx.measures, mstack: ctx.mstack };
+}
+function daxRows(t, ctx) {
+  const fs = ctx.filters.filter((f) => f.table === t.name);
+  if (!fs.length) return t.rows;
+  return t.rows.filter((r) => fs.every((f) => f.test(r, t.columns)));
+}
+function daxFiltered(tv, ctx) {
+  const fs = ctx.filters.filter((f) => f.table === tv.name);
+  if (!fs.length) return tv;
+  return { kind: 'table', name: tv.name, columns: tv.columns, rows: tv.rows.filter((r) => fs.every((f) => f.test(r, tv.columns))) };
+}
+function daxColArg(node, ctx) {
+  if (!node || node.k !== 'col' || !node.table) throw new Error('该函数需要列引用，例如 SUM(\'表\'[列])');
+  const t = daxTable(node.table);
+  const i = t.columns.indexOf(node.name);
+  if (i < 0) {
+    if (daxFindMeasure(node, ctx)) throw new Error('「' + node.name + '」是度量值，不能当列用，请直接写 [' + node.name + ']');
+    throw new Error('列不存在：' + node.name);
+  }
+  return { t, i, values: daxRows(t, ctx).map((r) => r[i]) };
+}
+function daxFilterTable(tv, pred, ctx) {
+  const kept = [];
+  for (const r of tv.rows) {
+    const rowCtx = daxSubCtx(ctx, { table: tv.name, columns: tv.columns, row: r });
+    if (daxTruthy(daxEval(pred, rowCtx))) kept.push(r);
+  }
+  return { kind: 'table', name: tv.name, columns: tv.columns, rows: kept };
+}
+function daxTruthy(v) {
+  if (v === null || v === undefined) return false;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  if (typeof v === 'string') return v !== '';
+  return true;
+}
+function daxFilterFromBin(node) {
+  if (!node || node.k !== 'bin') return null;
+  const ops = ['=', '<>', '>', '<', '>=', '<='];
+  if (ops.indexOf(node.op) < 0) return null;
+  const isLit = (n) => n && (n.k === 'num' || n.k === 'str' || n.k === 'bool');
+  let col = null, lit = null;
+  if (node.l.k === 'col' && isLit(node.r)) { col = node.l; lit = node.r; }
+  else if (node.r.k === 'col' && isLit(node.l)) { col = node.r; lit = node.l; }
+  if (!col || !col.table) return null;
+  const t = daxTable(col.table);
+  const idx = t.columns.indexOf(col.name);
+  if (idx < 0) throw new Error('列不存在：' + col.name);
+  const op = node.op;
+  const v = lit.v;
+  const test = (row) => {
+    const rv = row[idx];
+    if (op === '=') return daxEq(rv, v);
+    if (op === '<>') return !daxEq(rv, v);
+    if (typeof v === 'number') {
+      const a = Number(rv), b = v;
+      if (!Number.isFinite(a)) return false;
+      if (op === '>') return a > b;
+      if (op === '<') return a < b;
+      if (op === '>=') return a >= b;
+      return a <= b;
+    }
+    const a = String(rv), b = String(v);
+    if (op === '>') return a > b;
+    if (op === '<') return a < b;
+    if (op === '>=') return a >= b;
+    return a <= b;
+  };
+  return { table: t.name, test, col: idx };
+}
+function daxApplyFilters(args, ctx) {
+  let filters = ctx.filters.slice();
+  for (const a of args) {
+    const up = a.k === 'call' ? a.name.toUpperCase() : '';
+    if (up === 'ALL') {
+      const arg = a.args[0];
+      const name = arg && arg.k === 'col' ? arg.table : (arg && arg.k === 'tref' ? arg.name : null);
+      if (!name) throw new Error('ALL 需要表或列参数');
+      const t = daxTable(name);
+      filters = filters.filter((f) => f.table !== t.name);
+      continue;
+    }
+    if (up === 'FILTER') {
+      const tv = daxEval(a.args[0], ctx);
+      if (!tv || tv.kind !== 'table') throw new Error('FILTER 的第一个参数必须是表');
+      const kept = daxFilterTable(tv, a.args[1], ctx);
+      const set = new Set(kept.rows);
+      filters = filters.filter((f) => f.table !== tv.name);
+      filters.push({ table: tv.name, test: (r) => set.has(r) });
+      continue;
+    }
+    const f = daxFilterFromBin(a);
+    if (!f) throw new Error('暂不支持的筛选条件，请用「表[列] = 值」或 FILTER(...)');
+    /* CALCULATE 对同一列的筛选是替换而不是叠加（与 DAX 一致） */
+    if (f.col !== undefined) filters = filters.filter((x) => !(x.table === f.table && x.col === f.col));
+    filters.push(f);
+  }
+  return { filters, vars: ctx.vars, row: ctx.row, measures: ctx.measures, mstack: ctx.mstack };
+}
+function daxGroup(t, cols, rows, pairs, ctx) {
+  const idxs = cols.map((c) => {
+    if (c.table && c.table !== t.name) throw new Error('分组列必须来自同一张表');
+    const i = t.columns.indexOf(c.name);
+    if (i < 0) throw new Error('列不存在：' + c.name);
+    return i;
+  });
+  const groups = new Map();
+  for (const r of rows) {
+    const key = idxs.map((i) => String(r[i])).join('\u0001');
+    if (!groups.has(key)) groups.set(key, { vals: idxs.map((i) => r[i]) });
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    const fs = ctx.filters.slice();
+    idxs.forEach((i, k) => {
+      const v = g.vals[k];
+      fs.push({ table: t.name, test: (r) => daxEq(r[i], v), col: i });
+    });
+    const gctx = { filters: fs, vars: ctx.vars, row: null, measures: ctx.measures, mstack: ctx.mstack };
+    const row = g.vals.slice();
+    for (const p of pairs) row.push(daxEval(p.expr, gctx));
+    out.push(row);
+  }
+  return { kind: 'table', name: t.name, columns: cols.map((c) => c.name).concat(pairs.map((p) => p.name)), rows: out };
+}
+function daxSummCols(args, ctx) {
+  const cols = [];
+  let i = 0;
+  while (i < args.length && args[i].k === 'col') { cols.push(args[i]); i++; }
+  const filters = [];
+  while (i < args.length && args[i].k !== 'str') { filters.push(args[i]); i++; }
+  const pairs = [];
+  while (i < args.length) {
+    if (args[i].k !== 'str') throw new Error('度量名必须是字符串，如 "总金额"');
+    if (!args[i + 1]) throw new Error('度量缺少表达式');
+    pairs.push({ name: args[i].v, expr: args[i + 1] });
+    i += 2;
+  }
+  if (!cols.length) throw new Error('SUMMARIZECOLUMNS 至少需要一个分组列');
+  const t = daxTable(cols[0].table);
+  const base = daxApplyFilters(filters, ctx);
+  return daxGroup(t, cols, daxRows(t, base), pairs, base);
+}
+function daxSummarize(args, ctx) {
+  const tv = daxFiltered(daxArg(args[0], ctx), ctx);
+  if (!tv || tv.kind !== 'table') throw new Error('SUMMARIZE 的第一个参数必须是表');
+  const cols = [];
+  let i = 1;
+  while (i < args.length && args[i].k === 'col') { cols.push(args[i]); i++; }
+  const pairs = [];
+  while (i < args.length) {
+    if (args[i].k !== 'str' || !args[i + 1]) throw new Error('SUMMARIZE 的度量需要 "名称", 表达式');
+    pairs.push({ name: args[i].v, expr: args[i + 1] });
+    i += 2;
+  }
+  if (!cols.length) throw new Error('SUMMARIZE 至少需要一个分组列');
+  return daxGroup({ name: tv.name, columns: tv.columns }, cols, tv.rows, pairs, ctx);
+}
+function daxFindMeasure(node, ctx) {
+  const ms = ctx.measures;
+  if (!ms || !node) return null;
+  const m = ms[String(node.name).toLowerCase()];
+  if (!m) return null;
+  if (node.table && String(node.table).toLowerCase() !== String(m.table).toLowerCase()) return null;
+  return m;
+}
+function daxEvalMeasure(m, ctx) {
+  const stack = ctx.mstack || [];
+  const key = m.name.toLowerCase();
+  if (stack.indexOf(key) >= 0) throw new Error('度量存在循环引用：' + m.name);
+  return daxEval(m.ast, { filters: ctx.filters, vars: ctx.vars, row: null, measures: ctx.measures, mstack: stack.concat([key]) });
+}
+function daxEval(node, ctx) {
+  switch (node.k) {
+    case 'num': return node.v;
+    case 'str': return node.v;
+    case 'bool': return node.v;
+    case 'name':
+      if (ctx.vars && Object.prototype.hasOwnProperty.call(ctx.vars, node.v)) return ctx.vars[node.v];
+      // 不加引号的表名也当表引用（COUNTROWS(t) / EVALUATE t）
+      if (state.tables.some((x) => x.name.toLowerCase() === node.v.toLowerCase())) return daxTable(node.v);
+      throw new Error('无法识别的名称：' + node.v);
+    case 'tref': return daxTable(node.name);
+    case 'col': {
+      if (ctx.row && (!node.table || node.table.toLowerCase() === ctx.row.table.toLowerCase())) {
+        const i = ctx.row.columns.indexOf(node.name);
+        if (i >= 0) return ctx.row.row[i];
+      }
+      const meas = daxFindMeasure(node, ctx);
+      if (meas) return daxEvalMeasure(meas, ctx);
+      if (!node.table) throw new Error('列引用需要表名，如 \'表\'[列]');
+      const t = daxTable(node.table);
+      if (t.columns.indexOf(node.name) < 0) throw new Error('列不存在：' + node.name);
+      return { kind: 'column', table: t.name, name: node.name };
+    }
+    case 'un': {
+      const v = daxEval(node.e, ctx);
+      return node.op === '-' ? -daxNum(v) : daxNum(v);
+    }
+    case 'bin': return daxBinary(node, ctx);
+    case 'call': return daxCall(node, ctx);
+    default: throw new Error('无法求值');
+  }
+}
+function daxBinary(node, ctx) {
+  if (node.op === '&&') return daxTruthy(daxEval(node.l, ctx)) && daxTruthy(daxEval(node.r, ctx));
+  if (node.op === '||') return daxTruthy(daxEval(node.l, ctx)) || daxTruthy(daxEval(node.r, ctx));
+  const a = daxEval(node.l, ctx);
+  const b = daxEval(node.r, ctx);
+  switch (node.op) {
+    case '+': return daxNum(a) + daxNum(b);
+    case '-': return daxNum(a) - daxNum(b);
+    case '*': return daxNum(a) * daxNum(b);
+    case '/': {
+      const d = daxNum(b);
+      if (d === 0) throw new Error('除数为 0');
+      return daxNum(a) / d;
+    }
+    case '&': return String(a === null || a === undefined ? '' : a) + String(b === null || b === undefined ? '' : b);
+    case '=': return daxEq(a, b);
+    case '<>': return !daxEq(a, b);
+    case '>': return (typeof a === 'number' || typeof b === 'number') ? daxNum(a) > daxNum(b) : String(a) > String(b);
+    case '<': return (typeof a === 'number' || typeof b === 'number') ? daxNum(a) < daxNum(b) : String(a) < String(b);
+    case '>=': return (typeof a === 'number' || typeof b === 'number') ? daxNum(a) >= daxNum(b) : String(a) >= String(b);
+    case '<=': return (typeof a === 'number' || typeof b === 'number') ? daxNum(a) <= daxNum(b) : String(a) <= String(b);
+    default: throw new Error('不支持的运算符：' + node.op);
+  }
+}
+function daxArg(node, ctx) { return daxEval(node, ctx); }
+function daxCall(node, ctx) {
+  const name = node.name.toUpperCase();
+  const a = node.args;
+  switch (name) {
+    case 'SUM': return daxColArg(a[0], ctx).values.reduce((s, v) => s + (v === '' || v === null ? 0 : daxNum(v)), 0);
+    case 'AVERAGE': {
+      const vals = daxColArg(a[0], ctx).values.filter((v) => v !== '' && v !== null).map(daxNum);
+      if (!vals.length) return null;
+      return vals.reduce((s, v) => s + v, 0) / vals.length;
+    }
+    case 'COUNT': return daxColArg(a[0], ctx).values.filter((v) => v !== '' && v !== null && Number.isFinite(Number(v))).length;
+    case 'COUNTA': return daxColArg(a[0], ctx).values.filter((v) => v !== '' && v !== null).length;
+    case 'DISTINCTCOUNT': return new Set(daxColArg(a[0], ctx).values.filter((v) => v !== '' && v !== null).map(String)).size;
+    case 'MIN': {
+      const vals = daxColArg(a[0], ctx).values.filter((v) => v !== '' && v !== null).map(Number);
+      return vals.length ? Math.min.apply(null, vals) : null;
+    }
+    case 'MAX': {
+      const vals = daxColArg(a[0], ctx).values.filter((v) => v !== '' && v !== null).map(Number);
+      return vals.length ? Math.max.apply(null, vals) : null;
+    }
+    case 'COUNTROWS': {
+      const tv = daxFiltered(daxArg(a[0], ctx), ctx);
+      if (!tv || tv.kind !== 'table') throw new Error('COUNTROWS 需要表');
+      return tv.rows.length;
+    }
+    case 'SUMX': case 'AVERAGEX': case 'COUNTX': case 'MINX': case 'MAXX': {
+      const tv = daxFiltered(daxArg(a[0], ctx), ctx);
+      if (!tv || tv.kind !== 'table') throw new Error(name + ' 的第一个参数必须是表');
+      const vals = [];
+      for (const r of tv.rows) {
+        const rc = daxSubCtx(ctx, { table: tv.name, columns: tv.columns, row: r });
+        const v = daxEval(a[1], rc);
+        if (v !== null && v !== undefined && v !== '') vals.push(v);
+      }
+      if (name === 'COUNTX') return vals.length;
+      const nums = vals.map(daxNum);
+      if (name === 'SUMX') return nums.reduce((s, v) => s + v, 0);
+      if (name === 'AVERAGEX') return nums.length ? nums.reduce((s, v) => s + v, 0) / nums.length : null;
+      if (!nums.length) return null;
+      return name === 'MINX' ? Math.min.apply(null, nums) : Math.max.apply(null, nums);
+    }
+    case 'CALCULATE': {
+      const c2 = daxApplyFilters(a.slice(1), ctx);
+      return daxEval(a[0], c2);
+    }
+    case 'FILTER': {
+      const tv = daxFiltered(daxArg(a[0], ctx), ctx);
+      if (!tv || tv.kind !== 'table') throw new Error('FILTER 的第一个参数必须是表');
+      return daxFilterTable(tv, a[1], ctx);
+    }
+    case 'ALL': throw new Error('ALL 只能用在 CALCULATE 的筛选参数里');
+    case 'SUMMARIZECOLUMNS': return daxSummCols(a, ctx);
+    case 'SUMMARIZE': return daxSummarize(a, ctx);
+    case 'ADDCOLUMNS': {
+      const tv = daxFiltered(daxArg(a[0], ctx), ctx);
+      if (!tv || tv.kind !== 'table') throw new Error('ADDCOLUMNS 的第一个参数必须是表');
+      const cols = tv.columns.slice();
+      const rows = tv.rows.map((r) => r.slice());
+      for (let i = 1; i < a.length; i += 2) {
+        if (a[i].k !== 'str' || !a[i + 1]) throw new Error('ADDCOLUMNS 需要 "名称", 表达式');
+        cols.push(a[i].v);
+        for (let k = 0; k < rows.length; k++) {
+          const rc = daxSubCtx(ctx, { table: tv.name, columns: tv.columns, row: tv.rows[k] });
+          rows[k].push(daxEval(a[i + 1], rc));
+        }
+      }
+      return { kind: 'table', name: tv.name, columns: cols, rows };
+    }
+    case 'SELECTCOLUMNS': {
+      const tv = daxFiltered(daxArg(a[0], ctx), ctx);
+      if (!tv || tv.kind !== 'table') throw new Error('SELECTCOLUMNS 的第一个参数必须是表');
+      const cols = [];
+      const exprs = [];
+      for (let i = 1; i < a.length; i += 2) {
+        if (a[i].k !== 'str' || !a[i + 1]) throw new Error('SELECTCOLUMNS 需要 "名称", 表达式');
+        cols.push(a[i].v);
+        exprs.push(a[i + 1]);
+      }
+      const rows = tv.rows.map((r) => {
+        const rc = daxSubCtx(ctx, { table: tv.name, columns: tv.columns, row: r });
+        return exprs.map((e) => daxEval(e, rc));
+      });
+      return { kind: 'table', name: tv.name, columns: cols, rows };
+    }
+    case 'TOPN': {
+      const n = daxNum(daxArg(a[0], ctx));
+      const tv = daxFiltered(daxArg(a[1], ctx), ctx);
+      if (!tv || tv.kind !== 'table') throw new Error('TOPN 的第二个参数必须是表');
+      const order = a[3] && a[3].k === 'name' ? a[3].v.toUpperCase() : 'DESC';
+      const scored = tv.rows.map((r) => {
+        const rc = daxSubCtx(ctx, { table: tv.name, columns: tv.columns, row: r });
+        return { r, v: daxNum(daxEval(a[2], rc)) };
+      });
+      scored.sort((x, y) => (order === 'ASC' ? x.v - y.v : y.v - x.v));
+      return { kind: 'table', name: tv.name, columns: tv.columns, rows: scored.slice(0, n).map((x) => x.r) };
+    }
+    case 'VALUES': case 'DISTINCT': {
+      const c = daxColArg(a[0], ctx);
+      const seen = new Set();
+      const rows = [];
+      for (const v of c.values) {
+        const k = String(v);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        rows.push([v]);
+      }
+      return { kind: 'table', name: c.t.name, columns: [c.t.columns[c.i]], rows };
+    }
+    case 'IF': {
+      if (daxTruthy(daxEval(a[0], ctx))) return a[1] ? daxEval(a[1], ctx) : true;
+      return a[2] ? daxEval(a[2], ctx) : false;
+    }
+    case 'SWITCH': {
+      const v = daxEval(a[0], ctx);
+      for (let i = 1; i + 1 < a.length; i += 2) {
+        if (daxEq(v, daxEval(a[i], ctx))) return daxEval(a[i + 1], ctx);
+      }
+      return a.length % 2 === 0 ? daxEval(a[a.length - 1], ctx) : null;
+    }
+    case 'DIVIDE': {
+      const b = daxNum(daxArg(a[1], ctx));
+      if (b === 0) return a[2] ? daxArg(a[2], ctx) : null;
+      return daxNum(daxArg(a[0], ctx)) / b;
+    }
+    case 'ROUND': return Math.round(daxNum(daxArg(a[0], ctx)) * Math.pow(10, daxNum(daxArg(a[1], ctx)))) / Math.pow(10, daxNum(daxArg(a[1], ctx)));
+    case 'ABS': return Math.abs(daxNum(daxArg(a[0], ctx)));
+    case 'INT': return Math.floor(daxNum(daxArg(a[0], ctx)));
+    case 'ISBLANK': {
+      const v = daxArg(a[0], ctx);
+      return v === null || v === undefined || v === '';
+    }
+    case 'COALESCE': {
+      for (const x of a) {
+        const v = daxArg(x, ctx);
+        if (v !== null && v !== undefined && v !== '') return v;
+      }
+      return null;
+    }
+    case 'ROW': {
+      const cols = [];
+      const row = [];
+      for (let i = 0; i < a.length; i += 2) {
+        if (!a[i] || a[i].k !== 'str') throw new Error('ROW 需要 "名称", 表达式');
+        cols.push(a[i].v);
+        row.push(daxEval(a[i + 1], ctx));
+      }
+      return { kind: 'table', name: 'ROW', columns: cols, rows: [row] };
+    }
+    case 'BLANK': return null;
+    case 'YEAR': case 'MONTH': case 'DAY': {
+      const v = daxArg(a[0], ctx);
+      const d = new Date(String(v).replace(' ', 'T'));
+      if (isNaN(d.getTime())) throw new Error(name + ' 需要日期值');
+      return name === 'YEAR' ? d.getFullYear() : name === 'MONTH' ? d.getMonth() + 1 : d.getDate();
+    }
+    case 'DATE': {
+      const y = daxNum(daxArg(a[0], ctx));
+      const mo = daxNum(daxArg(a[1], ctx));
+      const dy = daxNum(daxArg(a[2], ctx));
+      const dt = new Date(Date.UTC(y, mo - 1, dy));
+      const p2 = (x) => String(x).padStart(2, '0');
+      return dt.getUTCFullYear() + '-' + p2(dt.getUTCMonth() + 1) + '-' + p2(dt.getUTCDate());
+    }
+    case 'NOW': case 'TODAY': {
+      const d = new Date();
+      const p2 = (x) => String(x).padStart(2, '0');
+      const date = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+      if (name === 'TODAY') return date;
+      return date + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+    }
+    case 'DATEVALUE': {
+      const v = daxArg(a[0], ctx);
+      const s = String(v == null ? '' : v).trim();
+      if (!DATE_RE.test(s)) throw new Error('DATEVALUE 无法识别的日期文本：' + s);
+      return normDate(s);
+    }
+    case 'HOUR': case 'MINUTE': case 'SECOND': {
+      const v = daxArg(a[0], ctx);
+      const m = /(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(v == null ? '' : v));
+      if (!m) throw new Error(name + ' 需要带时间的值，例如 "2026-01-01 09:30:00"');
+      if (name === 'HOUR') return Number(m[1]);
+      if (name === 'MINUTE') return Number(m[2]);
+      return m[3] ? Number(m[3]) : 0;
+    }
+    case 'AND': return daxTruthy(daxArg(a[0], ctx)) && daxTruthy(daxArg(a[1], ctx));
+    case 'OR': return daxTruthy(daxArg(a[0], ctx)) || daxTruthy(daxArg(a[1], ctx));
+    case 'NOT': return !daxTruthy(daxArg(a[0], ctx));
+    case 'IFERROR': {
+      try { return daxArg(a[0], ctx); } catch (err) { return daxArg(a[1], ctx); }
+    }
+    case 'MOD': {
+      const x = daxNum(daxArg(a[0], ctx)), y = daxNum(daxArg(a[1], ctx));
+      if (!y) throw new Error('MOD 的除数不能为 0');
+      return ((x % y) + y) % y;
+    }
+    case 'CONCATENATE': return daxStr(daxArg(a[0], ctx)) + daxStr(daxArg(a[1], ctx));
+    case 'CONCATENATEX': {
+      const tv = daxFiltered(daxArg(a[0], ctx), ctx);
+      if (!tv || tv.kind !== 'table') throw new Error('CONCATENATEX 的第一个参数必须是表');
+      const sep = a[2] ? daxStr(daxArg(a[2], ctx)) : '';
+      const parts = [];
+      for (const r of tv.rows) {
+        const rc = daxSubCtx(ctx, { table: tv.name, columns: tv.columns, row: r });
+        const v = daxEval(a[1], rc);
+        if (v !== null && v !== undefined && v !== '') parts.push(daxStr(v));
+      }
+      return parts.join(sep);
+    }
+    case 'LEFT': return daxStr(daxArg(a[0], ctx)).slice(0, Math.max(0, daxNum(daxArg(a[1], ctx))));
+    case 'RIGHT': return daxStr(daxArg(a[0], ctx)).slice(-Math.max(0, daxNum(daxArg(a[1], ctx))));
+    case 'MID': {
+      const s = daxStr(daxArg(a[0], ctx));
+      const st = Math.max(1, daxNum(daxArg(a[1], ctx)));
+      const n = Math.max(0, daxNum(daxArg(a[2], ctx)));
+      return s.substr(st - 1, n);
+    }
+    case 'LEN': return daxStr(daxArg(a[0], ctx)).length;
+    case 'TRIM': return daxStr(daxArg(a[0], ctx)).replace(/^\s+|\s+$/g, '');
+    case 'SUBSTITUTE': return daxStr(daxArg(a[0], ctx)).split(daxStr(daxArg(a[1], ctx))).join(daxStr(daxArg(a[2], ctx)));
+    case 'SEARCH': {
+      const find = daxStr(daxArg(a[0], ctx)).toLowerCase();
+      const target = daxStr(daxArg(a[1], ctx)).toLowerCase();
+      const from = a[2] ? Math.max(1, daxNum(daxArg(a[2], ctx))) : 1;
+      const i = target.indexOf(find, from - 1);
+      return i < 0 ? null : i + 1;
+    }
+    case 'VALUE': {
+      const n = Number(daxStr(daxArg(a[0], ctx)).replace(/,/g, '').trim());
+      if (!isFinite(n)) throw new Error('VALUE 无法转换成数值');
+      return n;
+    }
+    case 'SELECTEDVALUE': {
+      const c = daxColArg(a[0], ctx);
+      const vals = Array.from(new Set(c.values.filter((v) => v !== '' && v !== null && v !== undefined).map(daxStr)));
+      return vals.length === 1 ? vals[0] : (a[1] ? daxArg(a[1], ctx) : null);
+    }
+    case 'HASONEVALUE': {
+      const c = daxColArg(a[0], ctx);
+      const vals = new Set(c.values.filter((v) => v !== '' && v !== null && v !== undefined).map(daxStr));
+      return vals.size === 1;
+    }
+    case 'EDATE': return daxDateStr(daxAddMonths(daxDateVal(daxArg(a[0], ctx)), daxNum(daxArg(a[1], ctx))));
+    case 'DATEADD': {
+      const d = daxDateVal(daxArg(a[0], ctx));
+      const n = daxNum(daxArg(a[1], ctx));
+      const iv = a[2] && a[2].k === 'name' ? a[2].v.toUpperCase() : daxStr(daxArg(a[2], ctx)).toUpperCase();
+      if (iv === 'DAY' || iv === 'DAYS') { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return daxDateStr(x); }
+      if (iv === 'MONTH' || iv === 'MONTHS') return daxDateStr(daxAddMonths(d, n));
+      if (iv === 'QUARTER' || iv === 'QUARTERS') return daxDateStr(daxAddMonths(d, n * 3));
+      if (iv === 'YEAR' || iv === 'YEARS') return daxDateStr(daxAddMonths(d, n * 12));
+      throw new Error('DATEADD 的间隔只支持 DAY / MONTH / QUARTER / YEAR');
+    }
+    case 'DATEDIFF': {
+      const d1 = daxDateVal(daxArg(a[0], ctx));
+      const d2 = daxDateVal(daxArg(a[1], ctx));
+      const iv = a[2] && a[2].k === 'name' ? a[2].v.toUpperCase() : daxStr(daxArg(a[2], ctx)).toUpperCase();
+      if (iv === 'DAY' || iv === 'DAYS') return Math.round((d2 - d1) / 86400000);
+      if (iv === 'HOUR' || iv === 'HOURS') return Math.round((d2 - d1) / 3600000);
+      if (iv === 'MINUTE' || iv === 'MINUTES') return Math.round((d2 - d1) / 60000);
+      if (iv === 'SECOND' || iv === 'SECONDS') return Math.round((d2 - d1) / 1000);
+      let months = (d2.getFullYear() - d1.getFullYear()) * 12 + (d2.getMonth() - d1.getMonth());
+      if (d2.getDate() < d1.getDate()) months--;
+      if (iv === 'MONTH' || iv === 'MONTHS') return months;
+      if (iv === 'QUARTER' || iv === 'QUARTERS') return Math.trunc(months / 3);
+      if (iv === 'YEAR' || iv === 'YEARS') return Math.trunc(months / 12);
+      throw new Error('DATEDIFF 的间隔只支持 DAY / MONTH / QUARTER / YEAR / HOUR / MINUTE / SECOND');
+    }
+    default: throw new Error('暂不支持的函数：' + node.name);
+  }
+}
+function daxPrecheck(text) {
+  if (/<[^\s<>]{1,24}>/.test(text)) throw new Error('占位符未替换：' + /<[^\s<>]{1,24}>/.exec(text)[0]);
+  const pinfo = parenPairs(text);
+  if (pinfo.unmatched.length) throw new Error('括号不匹配（' + pinfo.unmatched.length + ' 处）');
+}
+function daxHeadKeyword(text) {
+  try {
+    const t = daxTokens(text)[0];
+    return t && t.t === 'ident' ? t.v.toUpperCase() : '';
+  } catch (e) {
+    return '';
+  }
+}
+function evalDaxQuery(src) {
+  const text = String(src || '').trim();
+  daxPrecheck(text);
+  const toks = daxTokens(text);
+  const head = toks[0] && toks[0].t === 'ident' ? toks[0].v.toUpperCase() : '';
+  let measures = {};
+  let bodyToks = toks;
+  if (head === 'DEFINE') {
+    const d = daxParseDefine(toks);
+    measures = d.measures;
+    bodyToks = d.body;
+  } else if (head !== 'EVALUATE') {
+    throw new Error('请以 EVALUATE 开头，例如：EVALUATE SUMMARIZECOLUMNS(...)');
+  } else {
+    bodyToks = toks.slice(1);
+  }
+  const pq = daxParseQueryToks(bodyToks);
+  const vars = {};
+  const baseCtx = { filters: [], row: null, vars, measures, mstack: [] };
+  for (const v of pq.vars) vars[v.name] = daxEval(v.ast, baseCtx);
+  const v = daxEval(pq.ast, baseCtx);
+  if (!v || v.kind !== 'table') throw new Error('EVALUATE 后面需要返回一张表');
+  return v;
+}
+function evalDaxInput(src) {
+  const text = String(src || '').trim();
+  daxPrecheck(text);
+  const head = daxHeadKeyword(text);
+  if (head === 'EVALUATE' || head === 'DEFINE') return { table: evalDaxQuery(text), name: '查询结果' };
+  let body = text;
+  let name = '值';
+  const m = /^\s*([\u4e00-\u9fa5A-Za-z_][\u4e00-\u9fa5A-Za-z0-9_ ]{0,40})\s*=(?!=)/.exec(text);
+  if (m) {
+    name = m[1].trim();
+    body = text.slice(m[0].length).trim();
+  }
+  if (!body) throw new Error('等号后面缺少表达式');
+  const pq = daxParseQuery(body);
+  const vars = {};
+  for (const v of pq.vars) vars[v.name] = daxEval(v.ast, { filters: [], row: null, vars });
+  const v = daxEval(pq.ast, { filters: [], row: null, vars });
+  if (v && v.kind === 'table') return { table: v, name: name };
+  return { table: { kind: 'table', name: name, columns: [name], rows: [[v]] }, name: name };
+}
+function toResultTable(tv, name) {
+  const names = [];
+  const cols = tv.columns.map((colName, i) => {
+    let final = colName;
+    let k = 2;
+    while (names.indexOf(final) >= 0) final = colName + '_' + k++;
+    names.push(final);
+    return { name: final, type: inferColumn(tv.rows, i) };
+  });
+  cols.forEach((c, i) => {
+    if (c.type === 'date') tv.rows.forEach((r) => { r[i] = normDate(r[i]); });
+  });
+  return { id: '__result', name: name || '查询结果', columns: cols, rows: tv.rows, truncated: false };
+}
+
+/* ---------- 查询 ---------- */
+function runQuery() {
+  const ta = $('#editor');
+  if (!ta) return;
+  if (!state.tables.length) { toast('请先导入表'); return; }
+  const text = ta.value;
+  let res;
+  try {
+    res = evalDaxInput(text);
+  } catch (e) {
+    toast('查询失败：' + e.message, 'err');
+    setStatus('查询失败');
+    return;
+  }
+  const prev = state.result;
+  state.result = toResultTable(res.table, res.name);
+  state.dirty = false;
+  delete state.sort['__result'];
+  delete state.filter['__result'];
+  delete state.page['__result'];
+  const tre = /'([^']+)'/g;
+  let tm;
+  while ((tm = tre.exec(text))) {
+    const t = state.tables.find((x) => x.name === tm[1]);
+    if (t) { setCurrent(t.id); break; }
+  }
+  renderTabs();
+  renderPreview();
+  updateStale();
+  setStatus('查询完成 · ' + state.result.rows.length.toLocaleString() + ' 行');
+  toast('查询完成，' + state.result.rows.length.toLocaleString() + ' 行');
+  if (prev && state.result.rows.length === 0) toast('结果为 0 行，检查筛选条件', 'err');
+}
+function renderAll() {
+  renderTableSelect();
+  renderTables();
+  renderColumns();
+  renderTabs();
+  renderPreview();
+}
+
+/* ---------- 导入 ---------- */
+function uniqueName(base) {
+  let name = base, i = 2;
+  while (state.tables.some((t) => t.name === name)) name = base + ' (' + i++ + ')';
+  return name;
+}
+function addTable(t) {
+  t.id = 't' + (++state.seq);
+  t.name = uniqueName(t.name);
+  state.tables.push(t);
+  state.selected.add(t.id);
+  if (!state.current) state.current = t.id;
+}
+async function parseFile(file) {
+  const name = file.name || '数据';
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (ext === 'csv' || ext === 'txt') {
+    const text = decodeBuffer(await file.arrayBuffer());
+    const rows = parseCsv(text);
+    if (!detectHeader(rows)) throw new Error('未检测到表头，已拒绝导入（请在首行添加列名）');
+    const table = makeTable(name.replace(/\.[^.]+$/, ''), rows, name);
+    return table ? [table] : [];
+  }
+  if (ext === 'xlsx') return readXlsx(file);
+  if (ext === 'xls') throw new Error('不支持旧版 .xls，请另存为 .xlsx 或 CSV');
+  throw new Error('仅支持 .csv / .xlsx 文件');
+}
+async function handleFiles(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  const btn = $('#btnImport');
+  btn.disabled = true;
+  setStatus('正在解析 ' + list.length + ' 个文件…');
+  let added = 0, failed = 0;
+  for (const file of list) {
+    try {
+      const tables = await parseFile(file);
+      if (!tables.length) {
+        toast('「' + file.name + '」没有可导入的数据');
+        continue;
+      }
+      tables.forEach(addTable);
+      added += tables.length;
+    } catch (err) {
+      failed++;
+      console.warn('[导入被拒绝]', err);
+      toast('「' + file.name + '」导入失败：' + (err && err.message ? err.message : err), 'err');
+    }
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  btn.disabled = false;
+  renderAll();
+  setStatus(added ? '已导入 ' + added + ' 张表' : '就绪', state.tables.length + ' 张表 · ' + state.tables.reduce((n, t) => n + t.rows.length, 0).toLocaleString() + ' 行');
+  if (added) toast('已导入 ' + added + ' 张表');
+  if (!added && failed) setStatus('导入失败');
+}
+
+/* ---------- 编辑器插入 ---------- */
+const SYMBOLS = [
+  { l: '( )', i: '()', b: 1, t: '插入括号，光标在中间' },
+  { l: '[ ]', i: '[]', b: 1, t: '插入方括号' },
+  { l: '{ }', i: '{}', b: 1, t: '插入表构造器 {}' },
+  { l: ',', i: ', ', t: '插入逗号' },
+  { l: '.', i: '.', t: '插入点号' },
+  { l: ';', i: '; ', t: '插入分号' },
+  { l: '=', i: ' = ', t: '插入等于号' },
+  { l: '<>', i: '<>', t: '不等于' },
+  { l: '>', i: ' > ', t: '大于' },
+  { l: '<', i: ' < ', t: '小于' },
+  { l: '>=', i: ' >= ', t: '大于等于' },
+  { l: '<=', i: ' <= ', t: '小于等于' },
+  { l: '+', i: ' + ', t: '加号' },
+  { l: '-', i: ' - ', t: '减号' },
+  { l: '*', i: ' * ', t: '乘号' },
+  { l: '/', i: ' / ', t: '除号' },
+  { l: '&', i: ' & ', t: '文本连接符' },
+  { l: '&&', i: ' && ', t: '逻辑与' },
+  { l: '||', i: ' || ', t: '逻辑或' },
+  { l: 'VAR', i: 'VAR ', k: 1, t: '声明变量 VAR' },
+  { l: 'RETURN', i: 'RETURN ', k: 1, t: '返回结果 RETURN' },
+  { l: '//', i: '// ', t: '单行注释' },
+  { l: '--', i: '-- ', t: '单行注释（SQL 风格）' },
+  { l: '/* */', i: '/*  */', b: 2, t: '块注释' },
+  { l: 'DEFINE', i: 'DEFINE\n', k: 1, t: '定义度量值块：DEFINE MEASURE … EVALUATE' },
+  { l: 'EVALUATE', i: 'EVALUATE ', k: 1, t: '查询入口关键字' },
+  { l: 'MEASURE', i: 'MEASURE ', k: 1, t: '定义度量值' }
+];
+
+/* ---------- 函数库：内置 76 条只是出厂种子，实际数据由「函数库」面板维护 ---------- */
+let FUNCS = [];            // 运行时函数库（内置 + 用户增删改，存 localStorage）
+const BUILTIN_FUNCS = [
+  { n: 'SUM', cn: '求和', k: ['求和', '合计', '加总'], s: 'SUM(<列>)', p: ['列'], d: '对列中所有数值求和，忽略空值', c: '聚合' },
+  { n: 'SUMX', cn: '迭代求和', k: ['逐行求和', '迭代'], s: 'SUMX(<表>, <表达式>)', p: ['表', '表达式'], d: '逐行计算表达式后求和', c: '聚合' },
+  { n: 'AVERAGE', cn: '平均值', k: ['平均', '均值'], s: 'AVERAGE(<列>)', p: ['列'], d: '返回数值列的算术平均值', c: '聚合' },
+  { n: 'AVERAGEX', cn: '迭代平均', k: ['逐行平均', '均值'], s: 'AVERAGEX(<表>, <表达式>)', p: ['表', '表达式'], d: '逐行计算表达式后求平均', c: '聚合' },
+  { n: 'COUNT', cn: '计数', k: ['计数', '个数', '统计'], s: 'COUNT(<列>)', p: ['列'], d: '统计列中非空数值的个数', c: '聚合' },
+  { n: 'COUNTA', cn: '非空计数', k: ['计数', '非空', '文本计数'], s: 'COUNTA(<列>)', p: ['列'], d: '统计非空值（含文本）的个数', c: '聚合' },
+  { n: 'COUNTROWS', cn: '行数', k: ['行数', '记录数', '多少行'], s: 'COUNTROWS(<表>)', p: ['表'], d: '返回表的行数', c: '聚合' },
+  { n: 'DISTINCTCOUNT', cn: '去重计数', k: ['去重', '不同值', '唯一值'], s: 'DISTINCTCOUNT(<列>)', p: ['列'], d: '统计列中不重复值的个数', c: '聚合' },
+  { n: 'MIN', cn: '最小值', k: ['最小', '最小值'], s: 'MIN(<列>)', p: ['列'], d: '返回列中的最小值', c: '聚合' },
+  { n: 'MAX', cn: '最大值', k: ['最大', '最大值'], s: 'MAX(<列>)', p: ['列'], d: '返回列中的最大值', c: '聚合' },
+  { n: 'MINX', cn: '迭代最小值', k: ['逐行最小'], s: 'MINX(<表>, <表达式>)', p: ['表', '表达式'], d: '逐行计算后取最小值', c: '聚合' },
+  { n: 'MAXX', cn: '迭代最大值', k: ['逐行最大'], s: 'MAXX(<表>, <表达式>)', p: ['表', '表达式'], d: '逐行计算后取最大值', c: '聚合' },
+  { n: 'CALCULATE', cn: '计算', k: ['计算', '筛选', '上下文'], s: 'CALCULATE(<表达式>, <筛选1>, [<筛选2>], …)', p: ['表达式', '筛选1', '筛选2'], d: '在指定的筛选上下文中计算表达式', c: '筛选' },
+  { n: 'CALCULATETABLE', cn: '计算表', k: ['计算表', '筛选表'], s: 'CALCULATETABLE(<表>, <筛选1>, …)', p: ['表', '筛选1', '筛选2'], d: '返回经过筛选的表', c: '筛选' },
+  { n: 'FILTER', cn: '筛选', k: ['筛选', '过滤', '满足条件'], s: 'FILTER(<表>, <条件>)', p: ['表', '条件'], d: '返回满足条件的行', c: '筛选' },
+  { n: 'ALL', cn: '全部', k: ['全部', '忽略筛选', '清除筛选'], s: 'ALL(<表或列>, [<列>], …)', p: ['表或列', '列'], d: '忽略指定表或列上的筛选', c: '筛选' },
+  { n: 'ALLEXCEPT', cn: '全部除外', k: ['除外', '保留筛选'], s: 'ALLEXCEPT(<表>, <列1>, …)', p: ['表', '列1', '列2'], d: '忽略除指定列外的所有筛选', c: '筛选' },
+  { n: 'ALLSELECTED', cn: '全部选中', k: ['全部选中', '外部筛选'], s: 'ALLSELECTED(<表或列>)', p: ['表或列'], d: '保留外部筛选、忽略内部筛选', c: '筛选' },
+  { n: 'REMOVEFILTERS', cn: '移除筛选', k: ['移除筛选', '清空筛选'], s: 'REMOVEFILTERS(<表或列>)', p: ['表或列'], d: '移除指定表或列的筛选', c: '筛选' },
+  { n: 'KEEPFILTERS', cn: '保留筛选', k: ['保留筛选', '叠加筛选'], s: 'KEEPFILTERS(<表达式>)', p: ['表达式'], d: '保留原有筛选并与新筛选取交集', c: '筛选' },
+  { n: 'VALUES', cn: '值列表', k: ['值列表', '唯一值', '去重'], s: 'VALUES(<列>)', p: ['列'], d: '返回列中的不重复值表', c: '筛选' },
+  { n: 'DISTINCT', cn: '去重表', k: ['去重', 'distinct'], s: 'DISTINCT(<列>)', p: ['列'], d: '返回列中的不重复值表', c: '筛选' },
+  { n: 'SELECTEDVALUE', cn: '选中值', k: ['选中值', '单值'], s: 'SELECTEDVALUE(<列>, [<默认值>])', p: ['列', '默认值'], d: '只有一个选中值时返回它，否则返回默认值', c: '筛选' },
+  { n: 'HASONEVALUE', cn: '是否单值', k: ['单值判断', '唯一值判断'], s: 'HASONEVALUE(<列>)', p: ['列'], d: '判断列是否只有一个筛选值', c: '筛选' },
+  { n: 'ISFILTERED', cn: '是否被筛选', k: ['筛选判断'], s: 'ISFILTERED(<列>)', p: ['列'], d: '判断列是否被直接筛选', c: '筛选' },
+  { n: 'CROSSFILTER', cn: '交叉筛选', k: ['交叉筛选', '关系方向'], s: 'CROSSFILTER(<列1>, <列2>, <方向>)', p: ['列1', '列2', '方向'], d: '指定关系在两个方向上的筛选行为', c: '筛选' },
+  { n: 'IF', cn: '条件判断', k: ['如果', '条件'], s: 'IF(<条件>, <真值>, [<假值>])', p: ['条件', '真值', '假值'], d: '条件为真返回真值，否则返回假值', c: '逻辑' },
+  { n: 'SWITCH', cn: '多分支', k: ['分支', '多条件'], s: 'SWITCH(<表达式>, <值1>, <结果1>, …, [<默认值>])', p: ['表达式', '值1', '结果1', '默认值'], t: ['<表达式>', '<值1>, <结果1>', '<值2>, <结果2>', '<默认值>'], d: '按值匹配返回对应结果', c: '逻辑' },
+  { n: 'AND', cn: '并且', k: ['并且', '与'], s: 'AND(<条件1>, <条件2>)', p: ['条件1', '条件2'], d: '两个条件同时为真时返回真', c: '逻辑' },
+  { n: 'OR', cn: '或者', k: ['或者', '或'], s: 'OR(<条件1>, <条件2>)', p: ['条件1', '条件2'], d: '任一条件为真时返回真', c: '逻辑' },
+  { n: 'NOT', cn: '取反', k: ['取反', '非'], s: 'NOT(<条件>)', p: ['条件'], d: '对布尔值取反', c: '逻辑' },
+  { n: 'IFERROR', cn: '错误处理', k: ['错误', '异常'], s: 'IFERROR(<表达式>, <备用值>)', p: ['表达式', '备用值'], d: '出错时返回备用值', c: '逻辑' },
+  { n: 'COALESCE', cn: '首个非空', k: ['非空', '空值'], s: 'COALESCE(<值1>, <值2>, …)', p: ['值1', '值2'], d: '返回第一个非空值', c: '逻辑' },
+  { n: 'ISBLANK', cn: '是否为空', k: ['空值判断'], s: 'ISBLANK(<值>)', p: ['值'], d: '判断值是否为空', c: '逻辑' },
+  { n: 'DIVIDE', cn: '安全除法', k: ['除法', '除零'], s: 'DIVIDE(<分子>, <分母>, [<备用值>])', p: ['分子', '分母', '备用值'], d: '除法，分母为零时返回备用值', c: '数学' },
+  { n: 'ROUND', cn: '四舍五入', k: ['四舍五入', '取整'], s: 'ROUND(<数值>, <小数位>)', p: ['数值', '小数位'], d: '按指定小数位四舍五入', c: '数学' },
+  { n: 'INT', cn: '向下取整', k: ['取整', '整数'], s: 'INT(<数值>)', p: ['数值'], d: '向下取整为整数', c: '数学' },
+  { n: 'ABS', cn: '绝对值', k: ['绝对值'], s: 'ABS(<数值>)', p: ['数值'], d: '返回数值的绝对值', c: '数学' },
+  { n: 'MOD', cn: '取余', k: ['余数', '取模'], s: 'MOD(<数值>, <除数>)', p: ['数值', '除数'], d: '返回除法余数', c: '数学' },
+  { n: 'CONCATENATE', cn: '连接文本', k: ['连接', '拼接'], s: 'CONCATENATE(<文本1>, <文本2>)', p: ['文本1', '文本2'], d: '连接两个文本', c: '文本' },
+  { n: 'CONCATENATEX', cn: '迭代连接', k: ['拼接列', '逐行拼接'], s: 'CONCATENATEX(<表>, <表达式>, [<分隔符>])', p: ['表', '表达式', '分隔符'], d: '逐行求值后用分隔符拼接', c: '文本' },
+  { n: 'LEFT', cn: '左取字符', k: ['左边', '截取'], s: 'LEFT(<文本>, <字符数>)', p: ['文本', '字符数'], d: '从左侧截取指定字符数', c: '文本' },
+  { n: 'RIGHT', cn: '右取字符', k: ['右边', '截取'], s: 'RIGHT(<文本>, <字符数>)', p: ['文本', '字符数'], d: '从右侧截取指定字符数', c: '文本' },
+  { n: 'MID', cn: '中间截取', k: ['中间', '截取'], s: 'MID(<文本>, <起始位置>, <字符数>)', p: ['文本', '起始位置', '字符数'], d: '从指定位置截取字符', c: '文本' },
+  { n: 'LEN', cn: '文本长度', k: ['长度', '字符数'], s: 'LEN(<文本>)', p: ['文本'], d: '返回文本字符数', c: '文本' },
+  { n: 'TRIM', cn: '去空格', k: ['空格', 'trim'], s: 'TRIM(<文本>)', p: ['文本'], d: '去除首尾多余空格', c: '文本' },
+  { n: 'SUBSTITUTE', cn: '替换文本', k: ['替换'], s: 'SUBSTITUTE(<文本>, <原文本>, <新文本>)', p: ['文本', '原文本', '新文本'], d: '把指定文本替换为新文本', c: '文本' },
+  { n: 'SEARCH', cn: '查找文本', k: ['查找', '定位'], s: 'SEARCH(<查找文本>, <目标文本>, [<起始位置>])', p: ['查找文本', '目标文本', '起始位置'], d: '不区分大小写查找文本位置', c: '文本' },
+  { n: 'FORMAT', cn: '格式化', k: ['格式', '转文本'], s: 'FORMAT(<值>, <格式字符串>)', p: ['值', '格式字符串'], d: '按格式把值转成文本', c: '文本' },
+  { n: 'VALUE', cn: '转数值', k: ['转数字'], s: 'VALUE(<文本>)', p: ['文本'], d: '把文本转换为数值', c: '文本' },
+  { n: 'DATEADD', cn: '日期平移', k: ['平移', '偏移'], s: 'DATEADD(<日期列>, <数量>, <间隔>)', p: ['日期列', '数量', '间隔'], d: '按天/月/季/年平移日期', c: '时间' },
+  { n: 'SAMEPERIODLASTYEAR', cn: '去年同期', k: ['去年', '同比', '同期'], s: 'SAMEPERIODLASTYEAR(<日期列>)', p: ['日期列'], d: '返回去年同期的日期集合', c: '时间' },
+  { n: 'TOTALYTD', cn: '年初至今', k: ['累计', 'ytd', '年初至今'], s: 'TOTALYTD(<表达式>, <日期列>, [<筛选>])', p: ['表达式', '日期列', '筛选'], d: '计算年初至今累计值', c: '时间' },
+  { n: 'DATESYTD', cn: '年初至今日期', k: ['年初至今日期', 'ytd'], s: 'DATESYTD(<日期列>, [<年末日期>])', p: ['日期列', '年末日期'], d: '返回年初至今的日期集合', c: '时间' },
+  { n: 'PREVIOUSYEAR', cn: '上一年', k: ['上一年', '去年'], s: 'PREVIOUSYEAR(<日期列>)', p: ['日期列'], d: '返回上一年的日期集合', c: '时间' },
+  { n: 'PREVIOUSMONTH', cn: '上个月', k: ['上个月', '上月'], s: 'PREVIOUSMONTH(<日期列>)', p: ['日期列'], d: '返回上个月的日期集合', c: '时间' },
+  { n: 'EDATE', cn: '月份偏移', k: ['月份偏移', '加减月'], s: 'EDATE(<日期>, <月数>)', p: ['日期', '月数'], d: '按指定月数前后移动日期', c: '时间' },
+  { n: 'DATEDIFF', cn: '日期差', k: ['日期差', '间隔'], s: 'DATEDIFF(<开始日期>, <结束日期>, <间隔>)', p: ['开始日期', '结束日期', '间隔'], d: '返回两个日期之间的间隔数', c: '时间' },
+  { n: 'YEAR', cn: '年', k: ['年份'], s: 'YEAR(<日期>)', p: ['日期'], d: '返回日期的年份', c: '时间' },
+  { n: 'MONTH', cn: '月', k: ['月份'], s: 'MONTH(<日期>)', p: ['日期'], d: '返回日期的月份', c: '时间' },
+  { n: 'DATE', cn: '构造日期', k: ['构造日期', '日期'], s: 'DATE(<年>, <月>, <日>)', p: ['年', '月', '日'], d: '用年、月、日构造日期', c: '时间' },
+  { n: 'NOW', cn: '当前时间', k: ['当前时间', '现在', '此刻', 'now'], s: 'NOW()', p: [], d: '返回当前的日期和时间', c: '时间' },
+  { n: 'TODAY', cn: '今天', k: ['今天', '当前日期', 'today'], s: 'TODAY()', p: [], d: '返回今天的日期（不含时间）', c: '时间' },
+  { n: 'DATEVALUE', cn: '文本转日期', k: ['转日期', '文本日期', '解析日期'], s: 'DATEVALUE(<文本>)', p: ['文本'], d: '把文本日期转换成真正的日期值', c: '时间' },
+  { n: 'HOUR', cn: '小时', k: ['小时', 'hour'], s: 'HOUR(<日期时间>)', p: ['日期时间'], d: '返回时间的小时部分（0–23）', c: '时间' },
+  { n: 'MINUTE', cn: '分钟', k: ['分钟', 'minute'], s: 'MINUTE(<日期时间>)', p: ['日期时间'], d: '返回时间的分钟部分（0–59）', c: '时间' },
+  { n: 'SECOND', cn: '秒', k: ['秒', 'second'], s: 'SECOND(<日期时间>)', p: ['日期时间'], d: '返回时间的秒部分（0–59）', c: '时间' },
+  { n: 'RELATED', cn: '关联取值', k: ['关联', '取值'], s: 'RELATED(<列>)', p: ['列'], d: '从多端取一端的相关值', c: '关系' },
+  { n: 'RELATEDTABLE', cn: '关联表', k: ['关联表', '多端'], s: 'RELATEDTABLE(<表>)', p: ['表'], d: '取一端对应的多端行表', c: '关系' },
+  { n: 'USERELATIONSHIP', cn: '指定关系', k: ['关系', '启用关系'], s: 'USERELATIONSHIP(<列1>, <列2>)', p: ['列1', '列2'], d: '在计算中启用指定关系', c: '关系' },
+  { n: 'SUMMARIZE', cn: '汇总表', k: ['汇总', '分组'], s: 'SUMMARIZE(<表>, <分组列>, …, [<名称>, <表达式>])', p: ['表', '分组列', '名称', '表达式'], d: '按列分组生成汇总表', c: '表' },
+  { n: 'SUMMARIZECOLUMNS', cn: '汇总列', k: ['汇总', '分组', 'summarizecolumns'], s: 'SUMMARIZECOLUMNS(<分组列>, …, [<名称>, <表达式>])', p: ['分组列', '名称', '表达式'], d: '按列分组生成汇总表（推荐）', c: '表' },
+  { n: 'ADDCOLUMNS', cn: '添加列', k: ['添加列', '扩展列'], s: 'ADDCOLUMNS(<表>, <名称>, <表达式>, …)', p: ['表', '名称', '表达式'], d: '给表逐行添加计算列', c: '表' },
+  { n: 'SELECTCOLUMNS', cn: '选择列', k: ['选择列', '投影列'], s: 'SELECTCOLUMNS(<表>, <名称>, <表达式>, …)', p: ['表', '名称', '表达式'], d: '从表中投影出指定列', c: '表' },
+  { n: 'TOPN', cn: '前 N 行', k: ['前几行', '排名', 'topn'], s: 'TOPN(<N>, <表>, <排序表达式>, [<排序>])', p: ['N', '表', '排序表达式', '排序'], d: '返回按表达式排序的前 N 行', c: '表' },
+  { n: 'RANKX', cn: '排名', k: ['排名', 'rankx'], s: 'RANKX(<表>, <表达式>, [<值>], [<排序>], [<并列>])', p: ['表', '表达式', '值', '排序', '并列'], d: '在表内按表达式计算排名', c: '表' }
+];
+
+/* 时间类函数统一补「时间 / 日期」关键词：搜「时间」能把整组列出来 */
+for (const f of BUILTIN_FUNCS) if (f.c === '时间') f.k = f.k.concat(['时间', '日期']);
+
+const EXTRA_FUNCS = ['CONTAINSSTRING', 'CONTAINSSTRINGEXACT', 'CONTAINS', 'FIND', 'REPT', 'REPLACE', 'UNICHAR', 'UNICODE',
+  'COMBINEVALUES', 'EXCEPT', 'INTERSECT', 'CROSSJOIN', 'GENERATE', 'GENERATEALL', 'GENERATESERIES', 'ROW', 'DATATABLE',
+  'CALENDAR', 'CALENDARAUTO', 'FIRSTDATE', 'LASTDATE', 'STARTOFMONTH', 'ENDOFMONTH', 'STARTOFQUARTER', 'ENDOFQUARTER',
+  'STARTOFYEAR', 'ENDOFYEAR', 'NEXTDAY', 'NEXTMONTH', 'NEXTQUARTER', 'NEXTYEAR', 'PREVIOUSDAY', 'PREVIOUSQUARTER',
+  'DATESBETWEEN', 'DATESINPERIOD', 'DATEVALUE', 'TIMEVALUE', 'HOUR', 'MINUTE', 'SECOND', 'WEEKDAY', 'WEEKNUM',
+  'ISOWEEKNUM', 'NOW', 'TODAY', 'UTCNOW', 'UTCTODAY', 'RAND', 'RANDBETWEEN', 'PI', 'SQRT', 'POWER', 'EXP', 'LN',
+  'LOG', 'LOG10', 'SIGN', 'TRUNC', 'ROUNDUP', 'ROUNDDOWN', 'MROUND', 'QUOTIENT', 'GCD', 'LCM', 'EVEN', 'ODD', 'FACT',
+  'CONVERT', 'CURRENCY', 'FIXED', 'NUMBERVALUE', 'LOWER', 'UPPER', 'PROPER', 'STRING', 'LOOKUPVALUE', 'EARLIER',
+  'EARLIEST', 'TREATAS', 'NATURALINNERJOIN', 'NATURALLEFTOUTERJOIN', 'SAMPLE', 'SELECTEDMEASURE'];
+let KNOWN_FUNCS = new Set(EXTRA_FUNCS);
+
+const PARAM_HINTS = {
+  '表达式': { d: '要计算的 DAX 表达式', x: "SUM('销售明细'[金额])" },
+  '表': { d: '表名，用单引号包裹', x: "'销售明细'" },
+  '列': { d: '表中的一列', x: "'销售明细'[金额]" },
+  '表或列': { d: '表名或列名', x: "'销售明细'[地区]" },
+  '条件': { d: '布尔条件', x: "'销售明细'[金额] > 1000" },
+  '条件1': { d: '第一个布尔条件', x: '[金额] > 0' },
+  '条件2': { d: '第二个布尔条件', x: '[数量] < 10' },
+  '筛选1': { d: '第一个筛选条件', x: "'销售明细'[地区] = \"北京\"" },
+  '筛选2': { d: '第二个筛选条件', x: "'销售明细'[产品] = \"耳机\"" },
+  '筛选': { d: '筛选条件', x: "'日期'[年] = 2026" },
+  '真值': { d: '条件成立时返回的值', x: '"达标"' },
+  '假值': { d: '条件不成立时返回的值', x: 'BLANK()' },
+  '值': { d: '要判断的值', x: '[金额]' },
+  '值1': { d: '要匹配的值', x: '"北京"' },
+  '值2': { d: '第二个要匹配的值', x: '"上海"' },
+  '结果1': { d: '匹配时返回的值', x: '[金额]' },
+  '结果2': { d: '第二个匹配时返回的值', x: '[数量]' },
+  '默认值': { d: '都不匹配时返回的值', x: 'BLANK()' },
+  '日期列': { d: '日期列', x: "'日期'[日期]" },
+  '日期': { d: '日期值', x: 'DATE(2026, 1, 1)' },
+  '开始日期': { d: '起始日期', x: "'日期'[日期]" },
+  '结束日期': { d: '结束日期', x: 'TODAY()' },
+  '年末日期': { d: '财年结束日', x: 'DATE(2026, 12, 31)' },
+  '数量': { d: '数量', x: '-1' },
+  '间隔': { d: '间隔单位', x: 'DAY' },
+  '方向': { d: '关系筛选方向', x: 'BOTH' },
+  '列1': { d: '关系的一侧列', x: "'销售明细'[产品]" },
+  '列2': { d: '关系的另一侧列', x: "'产品'[产品]" },
+  '文本': { d: '文本值', x: '"北京"' },
+  '文本1': { d: '第一个文本', x: '"北"' },
+  '文本2': { d: '第二个文本', x: '"京"' },
+  '字符数': { d: '截取的字符个数', x: '3' },
+  '起始位置': { d: '从第几个字符开始', x: '1' },
+  '查找文本': { d: '要查找的文本', x: '"京"' },
+  '目标文本': { d: '被查找的文本', x: '"北京"' },
+  '格式字符串': { d: '日期/数字格式代码', x: '"yyyy-MM-dd"' },
+  '数值': { d: '数字或数值表达式', x: '[金额]' },
+  '小数位': { d: '保留的小数位数', x: '2' },
+  '除数': { d: '除数', x: '[数量]' },
+  '分子': { d: '被除数', x: '[金额]' },
+  '分母': { d: '除数', x: '[数量]' },
+  '备用值': { d: '出错或除零时返回的值', x: 'BLANK()' },
+  '分组列': { d: '用于分组的列', x: "'销售明细'[地区]" },
+  '名称': { d: '新列的名字', x: '"总金额"' },
+  '排序表达式': { d: '排序依据', x: '[金额]' },
+  '排序': { d: '升序或降序', x: 'DESC' },
+  '并列': { d: '并列时的处理方式', x: 'DENSE' },
+  'N': { d: '返回的行数', x: '10' },
+  '年': { d: '年份', x: '2026' },
+  '月': { d: '月份', x: '1' },
+  '日': { d: '日', x: '1' },
+  '月数': { d: '正负月数', x: '-1' }
+};
+
+/* 每个函数各自的参数示例（顺序与 FUNCS[].p 一致），内置函数的示例种子 */
+const BUILTIN_EXAMPLES = {
+  SUM: ["'销售明细'[金额]"],
+  SUMX: ["'销售明细'", "'销售明细'[数量] * '销售明细'[单价]"],
+  AVERAGE: ["'销售明细'[金额]"],
+  AVERAGEX: ["'销售明细'", "'销售明细'[金额] / '销售明细'[数量]"],
+  COUNT: ["'销售明细'[金额]"],
+  COUNTA: ["'销售明细'[订单号]"],
+  COUNTROWS: ["'销售明细'"],
+  DISTINCTCOUNT: ["'销售明细'[地区]"],
+  MIN: ["'销售明细'[金额]"],
+  MAX: ["'销售明细'[金额]"],
+  MINX: ["'销售明细'", "'销售明细'[单价]"],
+  MAXX: ["'销售明细'", "'销售明细'[单价]"],
+  CALCULATE: ["SUM('销售明细'[金额])", "'销售明细'[地区] = \"北京\"", "'销售明细'[产品] = \"鼠标\""],
+  CALCULATETABLE: ["'销售明细'", "'销售明细'[地区] = \"北京\"", "'销售明细'[金额] > 1000"],
+  FILTER: ["'销售明细'", "'销售明细'[金额] > 1000"],
+  ALL: ["'销售明细'", "'销售明细'[地区]"],
+  ALLEXCEPT: ["'销售明细'", "'销售明细'[地区]"],
+  ALLSELECTED: ["'销售明细'[地区]"],
+  REMOVEFILTERS: ["'销售明细'[地区]"],
+  KEEPFILTERS: ["'销售明细'[地区] = \"北京\""],
+  VALUES: ["'销售明细'[地区]"],
+  DISTINCT: ["'销售明细'[产品]"],
+  SELECTEDVALUE: ["'销售明细'[地区]", "\"全部\""],
+  HASONEVALUE: ["'销售明细'[地区]"],
+  ISFILTERED: ["'销售明细'[地区]"],
+  CROSSFILTER: ["'销售明细'[产品]", "'产品'[产品]", "BOTH"],
+  IF: ["'销售明细'[金额] > 1000", "\"大单\"", "\"普通\""],
+  SWITCH: ["'销售明细'[地区]", "\"北京\"", "\"华北\"", "\"其他\""],
+  AND: ["'销售明细'[金额] > 100", "'销售明细'[地区] = \"北京\""],
+  OR: ["'销售明细'[地区] = \"北京\"", "'销售明细'[地区] = \"上海\""],
+  NOT: ["'销售明细'[金额] > 1000"],
+  IFERROR: ["DIVIDE(SUM('销售明细'[金额]), SUM('销售明细'[数量]))", "0"],
+  COALESCE: ["'销售明细'[备注]", "\"无备注\""],
+  ISBLANK: ["'销售明细'[备注]"],
+  DIVIDE: ["SUM('销售明细'[金额])", "SUM('销售明细'[数量])", "0"],
+  ROUND: ["'销售明细'[金额]", "2"],
+  INT: ["'销售明细'[金额]"],
+  ABS: ["'销售明细'[金额]"],
+  MOD: ["'销售明细'[数量]", "3"],
+  CONCATENATE: ["'销售明细'[产品]", "'销售明细'[地区]"],
+  CONCATENATEX: ["'销售明细'", "'销售明细'[产品]", "\"、\""],
+  LEFT: ["'销售明细'[订单号]", "8"],
+  RIGHT: ["'销售明细'[订单号]", "4"],
+  MID: ["'销售明细'[订单号]", "3", "4"],
+  LEN: ["'销售明细'[订单号]"],
+  TRIM: ["'销售明细'[备注]"],
+  SUBSTITUTE: ["'销售明细'[备注]", "\"坏\"", "\"好\""],
+  SEARCH: ["\"SO\"", "'销售明细'[订单号]"],
+  FORMAT: ["'销售明细'[金额]", "\"#,##0.00\""],
+  VALUE: ["\"1234.5\""],
+  DATEADD: ["'日期'[日期]", "-1", "MONTH"],
+  SAMEPERIODLASTYEAR: ["'日期'[日期]"],
+  TOTALYTD: ["SUM('销售明细'[金额])", "'日期'[日期]"],
+  DATESYTD: ["'日期'[日期]", "DATE(2026, 12, 31)"],
+  PREVIOUSYEAR: ["'日期'[日期]"],
+  PREVIOUSMONTH: ["'日期'[日期]"],
+  EDATE: ["'日期'[日期]", "-1"],
+  DATEDIFF: ["'日期'[日期]", "DATE(2026, 12, 31)", "DAY"],
+  YEAR: ["'日期'[日期]"],
+  MONTH: ["'日期'[日期]"],
+  DATE: ["2026", "12", "31"],
+  NOW: [],
+  TODAY: [],
+  DATEVALUE: ["\"2026-01-01\""],
+  HOUR: ["\"2026-01-01 09:30:00\""],
+  MINUTE: ["\"2026-01-01 09:30:00\""],
+  SECOND: ["\"2026-01-01 09:30:00\""],
+  RELATED: ["'产品'[类别]"],
+  RELATEDTABLE: ["'销售明细'"],
+  USERELATIONSHIP: ["'销售明细'[产品]", "'产品'[产品]"],
+  SUMMARIZE: ["'销售明细'", "'销售明细'[地区]", "\"总金额\"", "SUM('销售明细'[金额])"],
+  SUMMARIZECOLUMNS: ["'销售明细'[地区]", "\"总金额\"", "SUM('销售明细'[金额])"],
+  ADDCOLUMNS: ["'销售明细'", "\"金额2\"", "'销售明细'[金额] * 2"],
+  SELECTCOLUMNS: ["'销售明细'", "\"单号\"", "'销售明细'[订单号]"],
+  TOPN: ["10", "'销售明细'", "'销售明细'[金额]", "DESC"],
+  RANKX: ["'销售明细'", "SUM('销售明细'[金额])", "BLANK()", "DESC", "DENSE"]
+};
+/* ---------- 函数库：可增 / 删 / 查 / 改，支持批量导入导出 ---------- */
+const LIB_KEY = 'dax-editor:funcs:v1';
+const LIB_CATS = ['聚合', '筛选', '逻辑', '数学', '文本', '时间', '表', '关系', '自定义'];
+const LIB_FIELDS = {
+  '名称': 'cn', '中文名': 'cn', '中文': 'cn',
+  '函数': 'n', '函数名': 'n',
+  '说明': 'd', '一句话说明': 'd', '描述': 'd', '简介': 'd',
+  '分类': 'c', '类别': 'c', '分组': 'c',
+  '关键词': 'k', '关键字': 'k', '别名': 'k',
+  '示例': 'ex', '例子': 'ex',
+  '参数': 'p'
+};
+let FUNC_EXAMPLES = {};
+let FUNC_EXAMPLE_BY_NAME = new Map();
+const libState = { q: '', cat: '', sel: new Set(), mode: 'list', editNames: [], custom: false, storeFailed: false, timer: null };
+
+function paramsFromSig(sig) {
+  const out = [];
+  const re = /<([^<>]{1,24})>/g;
+  let m;
+  while ((m = re.exec(String(sig || '')))) out.push(m[1].trim());
+  return out;
+}
+function splitList(s) {
+  return String(s || '').split(/[,，、;；]/).map((x) => x.trim()).filter(Boolean);
+}
+function cloneFunc(raw) {
+  const r = raw || {};
+  const rawName = String(r.n == null ? '' : r.n).trim();
+  let sig = String(r.s == null ? '' : r.s).trim();
+  let name = rawName.replace(/\s+/g, '').toUpperCase();
+  const mm = /^([A-Za-z_][A-Za-z0-9_.]*)\s*\([\s\S]*\)$/.exec(rawName);
+  if (mm) { if (!sig) sig = rawName; name = mm[1].toUpperCase(); }
+  return {
+    n: name,
+    cn: String(r.cn == null ? '' : r.cn).trim(),
+    d: String(r.d == null ? '' : r.d).trim(),
+    s: sig,
+    c: String(r.c == null ? '' : r.c).trim(),
+    p: Array.isArray(r.p) ? r.p.map((x) => String(x).trim()).filter(Boolean) : [],
+    k: Array.isArray(r.k) ? r.k.map((x) => String(x).trim()).filter(Boolean) : [],
+    t: Array.isArray(r.t) ? r.t.map(String) : undefined,
+    ex: Array.isArray(r.ex) ? r.ex.map((x) => String(x).trim()).filter(Boolean) : []
+  };
+}
+function normalizeFunc(raw) {
+  const f = cloneFunc(raw);
+  if (!f.n || !/^[A-Z_][A-Z0-9_.]*$/.test(f.n)) return null;
+  if (!f.s) f.s = f.n + '(' + f.p.map((p) => '<' + p + '>').join(', ') + ')';
+  const fromSig = paramsFromSig(f.s);
+  if (!f.p.length) f.p = fromSig;
+  else if (fromSig.length && fromSig.join('\u0001') !== f.p.join('\u0001')) f.p = fromSig;
+  if (!f.cn) f.cn = f.n;
+  if (!f.d) f.d = f.cn;
+  if (!f.c) f.c = '自定义';
+  f.k = Array.from(new Set(f.k.map((k) => k.trim()).filter(Boolean)));
+  return f;
+}
+function dedupeFuncs(list) {
+  const seen = new Set(), out = [];
+  for (const f of list) {
+    if (!f || seen.has(f.n)) continue;
+    seen.add(f.n); out.push(f);
+  }
+  return out;
+}
+function seedFuncs() {
+  return BUILTIN_FUNCS.map((f) => normalizeFunc({
+    n: f.n, cn: f.cn, d: f.d, s: f.s, c: f.c, p: f.p, k: f.k, t: f.t,
+    ex: BUILTIN_EXAMPLES[f.n] || []
+  })).filter(Boolean);
+}
+function replaceFuncs(list) {
+  FUNCS.length = 0;
+  for (const f of list) FUNCS.push(f);
+}
+function funcToText(f) {
+  const out = ['名称：' + (f.cn || f.n), '说明：' + (f.d || ''), '函数：' + f.s];
+  if (f.c) out.push('分类：' + f.c);
+  const kws = f.k.filter((k) => k !== f.cn && k !== f.n);
+  if (kws.length) out.push('关键词：' + kws.join('、'));
+  if (paramsFromSig(f.s).join('\u0001') !== f.p.join('\u0001')) out.push('参数：' + f.p.join(', '));
+  if (f.ex && f.ex.length) out.push('示例：' + f.ex.join(' | '));
+  return out.join('\n');
+}
+function parseFuncText(text) {
+  const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+  const entries = [], errors = [];
+  let cur = null, start = 0;
+  const flush = () => {
+    if (!cur) return;
+    if (!cur.n) { errors.push({ line: start, msg: '缺少「函数：」' }); cur = null; return; }
+    const f = normalizeFunc(cur);
+    if (!f) { errors.push({ line: start, msg: '函数名不合法：' + cur.n }); cur = null; return; }
+    const dup = entries.findIndex((e) => e.f.n === f.n);
+    if (dup >= 0) { errors.push({ line: start, msg: '与第 ' + entries[dup].line + ' 行重复：' + f.n }); cur = null; return; }
+    entries.push({ f, line: start });
+    cur = null;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].trim();
+    if (!raw) { flush(); continue; }
+    if (raw.startsWith('#') || raw.startsWith('//')) continue;
+    // 一行里写多个字段也认：名称：… 说明：… 函数：…
+    const parts = raw.split(/[\s,，;；|]+(?=(?:名称|中文名|函数名|函数|一句话说明|说明|描述|分类|类别|关键词|示例|参数)[：:])/).filter((s) => s.trim());
+    for (const part of parts) {
+      const seg = part.trim();
+      const m = /^([^：:]{1,8})[：:]\s*(.*)$/.exec(seg);
+      if (!m) { errors.push({ line: i + 1, msg: '无法识别这一行：' + seg.slice(0, 24) }); continue; }
+      const key = m[1].trim(), val = m[2].trim();
+      const field = LIB_FIELDS[key];
+      if (!field) { errors.push({ line: i + 1, msg: '未知字段「' + key + '」' }); continue; }
+      if (cur && (field === 'n' && cur.n || (field !== 'k' && field !== 'ex' && cur[field] !== undefined))) flush();
+      if (!cur) { cur = {}; start = i + 1; }
+      if (field === 'k') cur.k = (cur.k || []).concat(splitList(val));
+      else if (field === 'ex') cur.ex = (cur.ex || []).concat(val.split('|').map((x) => x.trim()).filter(Boolean));
+      else if (field === 'p') cur.p = splitList(val);
+      else cur[field] = val;
+    }
+  }
+  flush();
+  return { entries, errors };
+}
+function rebuildFuncIndexes() {
+  FUNC_EXAMPLE_BY_NAME = new Map();
+  for (const k of Object.keys(FUNC_EXAMPLES)) delete FUNC_EXAMPLES[k];
+  for (const f of FUNCS) {
+    FUNC_EXAMPLE_BY_NAME.set(f.n, f.ex || []);
+    FUNC_EXAMPLES[f.n] = f.ex || [];
+  }
+  KNOWN_FUNCS = new Set(FUNCS.map((f) => f.n.toUpperCase()).concat(EXTRA_FUNCS));
+}
+function loadFuncLib() {
+  let arr = null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(LIB_KEY);
+      if (raw) arr = JSON.parse(raw);
+    }
+  } catch (e) { arr = null; }
+  if (Array.isArray(arr)) {
+    const list = dedupeFuncs(arr.map(normalizeFunc).filter(Boolean));
+    if (list.length) { libState.custom = true; return list; }
+  }
+  return dedupeFuncs(seedFuncs());
+}
+function saveFuncLib() {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    localStorage.setItem(LIB_KEY, JSON.stringify(FUNCS));
+    libState.storeFailed = false;
+    return true;
+  } catch (e) {
+    libState.storeFailed = true;
+    return false;
+  }
+}
+function initFuncLib() {
+  replaceFuncs(loadFuncLib());
+  rebuildFuncIndexes();
+}
+function syncFuncCount() {
+  const el = $('#funcCount');
+  if (el) el.textContent = FUNCS.length + ' 个' + (libState.custom ? ' · 自定义' : '');
+  const c = $('#libCustom');
+  if (c) c.hidden = !libState.custom;
+}
+function commitFuncLib(msg, opts) {
+  const o = opts || {};
+  rebuildFuncIndexes();
+  if (o.noSave) {
+    try { if (typeof localStorage !== 'undefined') localStorage.removeItem(LIB_KEY); } catch (e) {}
+    libState.custom = false;
+  } else {
+    saveFuncLib();
+    libState.custom = true;
+  }
+  if (typeof document === 'undefined') return;
+  syncFuncCount();
+  const panel = $('#funcPanel');
+  if (panel && !panel.hidden) renderFuncList();
+  const mask = $('#libMask');
+  if (mask && !mask.hidden) renderLib();
+  if (msg) toast(msg);
+}
+function libApply(list, policy) {
+  let added = 0, updated = 0, skipped = 0;
+  for (const raw of list || []) {
+    const f = normalizeFunc(raw);
+    if (!f) continue;
+    const i = FUNCS.findIndex((x) => x.n === f.n);
+    if (i < 0) { FUNCS.push(f); added++; }
+    else if (policy === 'over') { FUNCS[i] = f; updated++; }
+    else skipped++;
+  }
+  if (added || updated) commitFuncLib(added ? '已保存：新增 ' + added + (updated ? ' · 更新 ' + updated : '') + (skipped ? ' · 跳过 ' + skipped : '') : '已更新 ' + updated + ' 个函数');
+  return { added, updated, skipped };
+}
+function libRemove(names) {
+  const set = new Set(names || []);
+  let n = 0;
+  for (let i = FUNCS.length - 1; i >= 0; i--) if (set.has(FUNCS[i].n)) { FUNCS.splice(i, 1); n++; }
+  if (n) commitFuncLib('已删除 ' + n + ' 个函数');
+  return n;
+}
+function libReset(persist) {
+  replaceFuncs(dedupeFuncs(seedFuncs()));
+  commitFuncLib(null, { noSave: !persist });
+  return FUNCS.length;
+}
+function libCatRank(c) {
+  const i = LIB_CATS.indexOf(c);
+  return i < 0 ? LIB_CATS.length : i;
+}
+function filterLib() {
+  const q = libState.q.trim().toLowerCase();
+  const rows = FUNCS.filter((f) => {
+    if (libState.cat && f.c !== libState.cat) return false;
+    if (!q) return true;
+    return (f.n + ' ' + f.cn + ' ' + f.d + ' ' + f.c + ' ' + f.k.join(' ')).toLowerCase().includes(q);
+  });
+  return rows.slice().sort((a, b) => libCatRank(a.c) - libCatRank(b.c) || a.n.localeCompare(b.n));
+}
+function renderLib() {
+  const rows = filterLib();
+  for (const n of Array.from(libState.sel)) if (!FUNCS.some((f) => f.n === n)) libState.sel.delete(n);
+  const box = $('#libRows');
+  box.innerHTML = rows.length ? rows.map((f) => {
+    const on = libState.sel.has(f.n);
+    return '<div class="librow' + (on ? ' on' : '') + '">' +
+      '<label><input type="checkbox" data-name="' + esc(f.n) + '"' + (on ? ' checked' : '') + '></label>' +
+      '<span class="libfn"><code>' + esc(f.n) + '</code></span>' +
+      '<span class="libcn">' + esc(f.cn) + '</span>' +
+      '<span><span class="fcat">' + esc(f.c) + '</span></span>' +
+      '<span class="libdesc" title="' + esc(f.d) + '">' + esc(f.d) + '</span>' +
+      '<span class="libops"><button class="linkbtn" data-act="edit" data-name="' + esc(f.n) + '">编辑</button>' +
+      '<button class="linkbtn danger" data-act="del" data-name="' + esc(f.n) + '">删除</button></span>' +
+      '</div>';
+  }).join('') : '<div class="libempty">没有匹配的函数</div>';
+  const all = $('#libAll');
+  all.checked = rows.length > 0 && rows.every((f) => libState.sel.has(f.n));
+  all.indeterminate = !all.checked && rows.some((f) => libState.sel.has(f.n));
+  $('#libCount').textContent = rows.length === FUNCS.length ? FUNCS.length + ' 个' : rows.length + ' / ' + FUNCS.length + ' 个';
+  $('#libSelInfo').textContent = libState.sel.size ? '已选 ' + libState.sel.size + ' 个' : '未选择';
+  $('#libDel').disabled = !libState.sel.size;
+  $('#libBatch').disabled = !libState.sel.size;
+}
+function openLib() {
+  libState.mode = 'list'; libState.q = ''; libState.cat = ''; libState.sel.clear();
+  const s = $('#libSearch');
+  if (s) s.value = '';
+  const cats = Array.from(new Set(FUNCS.map((f) => f.c))).sort((a, b) => String(a).localeCompare(String(b), 'zh'));
+  const sel = $('#libCat');
+  sel.innerHTML = '<option value="">全部分类</option>' + cats.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+  sel.value = '';
+  $('#libMask').hidden = false;
+  $('#libListView').hidden = false;
+  $('#libEditView').hidden = true;
+  renderLib();
+  s.focus();
+}
+function closeLib() {
+  $('#libMask').hidden = true;
+  libState.mode = 'list';
+  syncFuncCount();
+}
+function openLibEditor(names, mode, title) {
+  const list = names || [];
+  libState.mode = mode || 'new';
+  libState.editNames = list.slice();
+  const text = list.map((n) => {
+    const f = FUNCS.find((x) => x.n === n);
+    return f ? funcToText(f) : '';
+  }).filter(Boolean).join('\n\n');
+  $('#libText').value = text;
+  $('#libEditTitle').textContent = title || '新增函数';
+  $('#libEditHint').textContent = libState.mode === 'edit'
+    ? '正在改 ' + list.length + ' 个 · 按函数名替换，文本里删掉的会从库里移除'
+    : '可一次粘贴多条 · 空行分隔';
+  $('#libPolicyWrap').hidden = libState.mode === 'edit';
+  $('#libListView').hidden = true;
+  $('#libEditView').hidden = false;
+  updateLibPreview();
+  $('#libText').focus();
+}
+function closeLibEditor() {
+  libState.mode = 'list';
+  libState.editNames = [];
+  $('#libEditView').hidden = true;
+  $('#libListView').hidden = false;
+  renderLib();
+}
+function updateLibPreview() {
+  const r = parseFuncText($('#libText').value);
+  const names = r.entries.map((e) => e.f.n);
+  const head = names.length
+    ? '解析到 <b>' + names.length + '</b> 条：' + names.map((n) => '<code>' + esc(n) + '</code>').join('')
+    : '<span class="hint">还没有可保存的条目</span>';
+  const errs = r.errors.slice(0, 6).map((e) => '<div class="liberr">第 ' + e.line + ' 行：' + esc(e.msg) + '</div>').join('') +
+    (r.errors.length > 6 ? '<div class="liberr">还有 ' + (r.errors.length - 6) + ' 处…</div>' : '');
+  $('#libPrev').innerHTML = head + errs;
+  $('#libSave').disabled = !names.length;
+}
+function libSaveEdit() {
+  const r = parseFuncText($('#libText').value);
+  updateLibPreview();
+  if (r.errors.length) { toast('有 ' + r.errors.length + ' 处格式问题，按提示改一下', 'err'); return; }
+  if (!r.entries.length) { toast('没有可保存的函数'); return; }
+  const policy = $('#libPolicy').value;
+  const editing = new Set(libState.editNames);
+  let added = 0, updated = 0, skipped = 0;
+  const kept = new Set();
+  for (const { f } of r.entries) {
+    const i = FUNCS.findIndex((x) => x.n === f.n);
+    if (i < 0) { FUNCS.push(f); added++; kept.add(f.n); }
+    else if (editing.has(f.n) || policy === 'over') {
+      if (libState.mode !== 'edit' && !f.ex.length) f.ex = FUNCS[i].ex.slice();
+      FUNCS[i] = f; updated++; kept.add(f.n);
+    } else { skipped++; }
+  }
+  let removed = 0;
+  if (libState.mode === 'edit') {
+    const drop = libState.editNames.filter((n) => !kept.has(n));
+    if (drop.length && !confirm('保存后会从库里移除 ' + drop.length + ' 个没出现在文本里的函数：\n' + drop.join('、') + '\n\n继续？')) return;
+    if (drop.length) { libRemoveQuiet(drop); removed = drop.length; }
+  }
+  commitFuncLib('已保存：新增 ' + added + ' · 更新 ' + updated + (skipped ? ' · 跳过 ' + skipped : '') + (removed ? ' · 删除 ' + removed : ''));
+  closeLibEditor();
+}
+function libRemoveQuiet(names) {
+  const set = new Set(names || []);
+  let n = 0;
+  for (let i = FUNCS.length - 1; i >= 0; i--) if (set.has(FUNCS[i].n)) { FUNCS.splice(i, 1); n++; }
+  return n;
+}
+function libDeleteSelected() {
+  const names = Array.from(libState.sel);
+  if (!names.length) { toast('先勾选要删除的函数'); return; }
+  if (!confirm('删除选中的 ' + names.length + ' 个函数？\n' + names.slice(0, 10).join('、') + (names.length > 10 ? ' …' : '') + '\n\n（之后可用「恢复内置」找回默认 ' + BUILTIN_FUNCS.length + ' 条）')) return;
+  libState.sel.clear();
+  commitFuncLib('已删除 ' + libRemoveQuiet(names) + ' 个函数');
+}
+function libResetClick() {
+  if (!confirm('恢复内置 ' + BUILTIN_FUNCS.length + ' 个函数？\n当前对函数库的改动会全部丢失。')) return;
+  libState.sel.clear();
+  libReset(false);
+  renderLib();
+  toast('已恢复内置 ' + FUNCS.length + ' 个函数');
+}
+function libExport() {
+  const text = FUNCS.map(funcToText).join('\n\n') + '\n';
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'dax-functions.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast('已导出 ' + FUNCS.length + ' 个函数（固定格式）');
+}
+function bindLibUI() {
+  $('#btnLib').addEventListener('click', openLib);
+  $('#libClose').addEventListener('click', closeLib);
+  $('#libSearch').addEventListener('input', (e) => { libState.q = e.target.value; renderLib(); });
+  $('#libCat').addEventListener('change', (e) => { libState.cat = e.target.value; renderLib(); });
+  $('#libAll').addEventListener('change', (e) => {
+    const rows = filterLib();
+    if (e.target.checked) rows.forEach((f) => libState.sel.add(f.n));
+    else rows.forEach((f) => libState.sel.delete(f.n));
+    renderLib();
+  });
+  $('#libRows').addEventListener('change', (e) => {
+    const cb = e.target.closest('input[type=checkbox]');
+    if (!cb) return;
+    if (cb.checked) libState.sel.add(cb.dataset.name);
+    else libState.sel.delete(cb.dataset.name);
+    renderLib();
+  });
+  $('#libRows').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const n = btn.dataset.name;
+    if (btn.dataset.act === 'edit') openLibEditor([n], 'edit', '编辑 ' + n);
+    else if (btn.dataset.act === 'del') {
+      if (!confirm('删除函数 ' + n + '？')) return;
+      libState.sel.delete(n);
+      libRemove([n]);
+    }
+  });
+  $('#libNew').addEventListener('click', () => openLibEditor([], 'new', '新增函数'));
+  $('#libBatch').addEventListener('click', () => {
+    const names = Array.from(libState.sel);
+    if (!names.length) { toast('先勾选要批量修改的函数'); return; }
+    openLibEditor(names, 'edit', '批量编辑 ' + names.length + ' 个');
+  });
+  $('#libImp').addEventListener('click', () => openLibEditor([], 'import', '导入函数'));
+  $('#libExp').addEventListener('click', libExport);
+  $('#libDel').addEventListener('click', libDeleteSelected);
+  $('#libReset').addEventListener('click', libResetClick);
+  $('#libEditBack').addEventListener('click', closeLibEditor);
+  $('#libSave').addEventListener('click', libSaveEdit);
+  $('#libFileBtn').addEventListener('click', () => $('#libFile').click());
+  $('#libFile').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      $('#libText').value = await f.text();
+      updateLibPreview();
+      toast('已读取「' + f.name + '」，确认后点保存');
+    } catch (err) { toast('读取失败：' + (err && err.message ? err.message : err), 'err'); }
+  });
+  $('#libText').addEventListener('input', () => {
+    $('#libSave').disabled = !$('#libText').value.trim();
+    clearTimeout(libState.timer);
+    libState.timer = setTimeout(updateLibPreview, 180);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const mask = $('#libMask');
+    if (!mask || mask.hidden) return;
+    e.preventDefault();
+    if (!$('#libEditView').hidden) closeLibEditor();
+    else closeLib();
+  });
+}
+
+initFuncLib();
+
+function funcArgExample(fn, arg) {
+  if (!fn) return '';
+  const list = FUNC_EXAMPLE_BY_NAME.get(fn.n);
+  if (!list || !list.length) return '';
+  return list[Math.min(Math.max(arg || 0, 0), list.length - 1)] || '';
+}
+function funcFullExample(fn) {
+  if (!fn) return '';
+  const list = FUNC_EXAMPLE_BY_NAME.get(fn.n);
+  if (!list) return '';
+  return fn.n + '(' + list.join(', ') + ')';
+}
+
+const funcState = { results: [], active: 0 };
+
+function hl(text, q) {
+  const s = String(text);
+  if (!q) return esc(s);
+  const i = s.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return esc(s);
+  return esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length));
+}
+
+function searchFuncs(query) {
+  const q = String(query || '').trim();
+  if (!q) return FUNCS.slice(0, 12).map((f) => ({ f, score: 0 }));
+  const lower = q.toLowerCase();
+  const out = [];
+  for (const f of FUNCS) {
+    const name = f.n.toLowerCase();
+    let score = 0;
+    if (name === lower) score = 100;
+    else if (name.startsWith(lower)) score = 90 - name.length;
+    else if (name.includes(lower)) score = 70;
+    if (f.cn === q) score = Math.max(score, 96);
+    else if (f.cn.includes(q)) score = Math.max(score, 88);
+    for (const kw of f.k) {
+      const k = kw.toLowerCase();
+      if (k === lower) score = Math.max(score, 86);
+      else if (k.includes(lower)) score = Math.max(score, 56);
+    }
+    if (f.d.toLowerCase().includes(lower)) score = Math.max(score, 24);
+    if (score > 0) out.push({ f, score });
+  }
+  out.sort((a, b) => b.score - a.score || a.f.n.localeCompare(b.f.n));
+  return out;
+}
+
+function renderFuncList() {
+  const q = $('#funcSearch').value.trim();
+  funcState.results = searchFuncs(q).slice(0, 40);
+  const list = $('#funcList');
+  const empty = $('#funcEmpty');
+  if (!funcState.results.length) {
+    list.innerHTML = '';
+    empty.hidden = false;
+    $('#funcFoot').textContent = '';
+    return;
+  }
+  empty.hidden = true;
+  if (funcState.active >= funcState.results.length) funcState.active = 0;
+  list.innerHTML = funcState.results.map((r, i) => {
+    const f = r.f;
+    return '<li class="fitem' + (i === funcState.active ? ' on' : '') + '" data-i="' + i + '">' +
+      '<div class="frow"><code>' + hl(f.n, q) + '</code><span class="fcn">' + hl(f.cn, q) + '</span>' +
+      '<span class="fcat">' + esc(f.c) + '</span></div>' +
+      '<div class="fdesc">' + hl(f.d, q) + '</div>' +
+      '<div class="fsig">' + esc(f.s) + '</div>' +
+      '<div class="fex">例：' + esc(funcFullExample(f)) + '</div>' +
+    '</li>';
+  }).join('');
+  $('#funcFoot').textContent = (q ? '共 ' + funcState.results.length + ' 个匹配' : '常用函数') + ' · ↑↓ 选择 · Enter 插入';
+}
+
+function openFuncPanel() {
+  const p = $('#funcPanel');
+  if (p && p.hidden) { p.hidden = false; renderFuncList(); }
+}
+function closeFuncPanel() {
+  const p = $('#funcPanel');
+  if (p) p.hidden = true;
+}
+function moveFunc(delta) {
+  if (!funcState.results.length) return;
+  funcState.active = (funcState.active + delta + funcState.results.length) % funcState.results.length;
+  const items = $('#funcList').children;
+  for (let i = 0; i < items.length; i++) items[i].classList.toggle('on', i === funcState.active);
+  if (items[funcState.active]) items[funcState.active].scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- 高亮层 ---------- */
+const HL_KEYWORDS = new Set(['VAR', 'RETURN', 'EVALUATE', 'DEFINE', 'MEASURE', 'COLUMN', 'TABLE', 'TRUE', 'FALSE', 'BLANK']);
+function hlSpan(cls, text) {
+  return '<span class="' + cls + '">' + esc(text) + '</span>';
+}
+function highlightDax(src) {
+  let out = '', plain = '', i = 0;
+  const n = src.length;
+  const flush = () => { if (plain) { out += esc(plain); plain = ''; } };
+  while (i < n) {
+    const c = src[i];
+    const c2 = src[i + 1];
+    if (c === '/' && c2 === '/') {
+      const j = src.indexOf('\n', i);
+      const end = j < 0 ? n : j;
+      flush(); out += hlSpan('tok-cm', src.slice(i, end)); i = end; continue;
+    }
+    if (c === '-' && c2 === '-') {
+      const j = src.indexOf('\n', i);
+      const end = j < 0 ? n : j;
+      flush(); out += hlSpan('tok-cm', src.slice(i, end)); i = end; continue;
+    }
+    if (c === '/' && c2 === '*') {
+      const j = src.indexOf('*/', i + 2);
+      const end = j < 0 ? n : j + 2;
+      flush(); out += hlSpan('tok-cm', src.slice(i, end)); i = end; continue;
+    }
+    if (c === '"') {
+      let j = i + 1;
+      while (j < n) {
+        if (src[j] === '"') {
+          if (src[j + 1] === '"') { j += 2; continue; }
+          j++;
+          break;
+        }
+        j++;
+      }
+      flush(); out += hlSpan('tok-str', src.slice(i, j)); i = j; continue;
+    }
+    if (c === "'") {
+      let j = i + 1;
+      while (j < n) {
+        if (src[j] === "'") {
+          if (src[j + 1] === "'") { j += 2; continue; }
+          j++;
+          break;
+        }
+        j++;
+      }
+      flush(); out += hlSpan('tok-tbl', src.slice(i, j)); i = j; continue;
+    }
+    if (c === '[') {
+      const j = src.indexOf(']', i);
+      const end = j < 0 ? n : j + 1;
+      flush(); out += hlSpan('tok-col', src.slice(i, end)); i = end; continue;
+    }
+    if (c === '<') {
+      const m = /^<([A-Za-z\u4e00-\u9fa5][^\s<>=]{0,23})>/.exec(src.slice(i, i + 27));
+      if (m) {
+        flush();
+        out += '<span class="tok-ph" data-i="' + i + '">' + esc(m[0]) + '</span>';
+        i += m[0].length;
+        continue;
+      }
+    }
+    if (c >= '0' && c <= '9') {
+      let j = i;
+      while (j < n && ((src[j] >= '0' && src[j] <= '9') || src[j] === '.')) j++;
+      flush(); out += hlSpan('tok-num', src.slice(i, j)); i = j; continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i + 1;
+      while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      let k = j;
+      while (k < n && (src[k] === ' ' || src[k] === '\t')) k++;
+      if (src[k] === '(') {
+        const known = KNOWN_FUNCS.has(word.toUpperCase());
+        flush();
+        out += '<span class="tok-fn' + (known ? '' : ' tok-err') + '">' + esc(word) + '</span>';
+      } else if (HL_KEYWORDS.has(word.toUpperCase())) {
+        flush();
+        out += hlSpan('tok-kw', word);
+      } else {
+        plain += word;
+      }
+      i = j;
+      continue;
+    }
+    if (c === '(' || c === ')') {
+      flush();
+      out += '<span class="tok-br" data-i="' + i + '">' + c + '</span>';
+      i++;
+      continue;
+    }
+    if ('+-*/=<>|!&'.indexOf(c) !== -1) {
+      flush(); out += hlSpan('tok-op', c); i++; continue;
+    }
+    plain += c;
+    i++;
+  }
+  flush();
+  return out;
+}
+function snippetFor(f, indent) {
+  const ph = f.p.map((p) => '<' + p + '>');
+  const pad = ' '.repeat((indent || 0) + 4);
+  const close = ' '.repeat(indent || 0);
+  if (ph.length <= 2) return f.n + '(' + ph.join(', ') + ')';
+  const lines = (f.t || ph).map((line) => pad + line);
+  return f.n + '(\n' + lines.join(',\n') + '\n' + close + ')';
+}
+function renderHighlight() {
+  const ta = $('#editor');
+  const pre = $('#hlPre');
+  if (!ta || !pre) return;
+  pre.innerHTML = highlightDax(ta.value) + '\n';
+  markBrackets();
+  syncEditorScroll();
+}
+function parenPairs(text) {
+  const pairs = new Map();
+  const unmatched = [];
+  const stack = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const c = text[i];
+    if (c === '"') {
+      i++;
+      while (i < n) {
+        if (text[i] === '"') {
+          if (text[i + 1] === '"') { i += 2; continue; }
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if ((c === '/' && text[i + 1] === '/') || (c === '-' && text[i + 1] === '-')) {
+      const j = text.indexOf('\n', i);
+      i = j < 0 ? n : j;
+      continue;
+    }
+    if (c === '/' && text[i + 1] === '*') {
+      const j = text.indexOf('*/', i + 2);
+      i = j < 0 ? n : j + 2;
+      continue;
+    }
+    if (c === '(') stack.push(i);
+    else if (c === ')') {
+      const o = stack.pop();
+      if (o === undefined) unmatched.push(i);
+      else { pairs.set(o, i); pairs.set(i, o); }
+    }
+    i++;
+  }
+  stack.forEach((o) => unmatched.push(o));
+  return { pairs, unmatched };
+}
+function markBrackets() {
+  const ta = $('#editor');
+  const pre = $('#hlPre');
+  if (!ta || !pre) return;
+  const text = ta.value;
+  const pos = ta.selectionStart;
+  pre.querySelectorAll('.br-match').forEach((el) => el.classList.remove('br-match'));
+  pre.querySelectorAll('.tok-br.err').forEach((el) => el.classList.remove('err'));
+  const info = parenPairs(text);
+  info.unmatched.forEach((i) => {
+    const el = pre.querySelector('.tok-br[data-i="' + i + '"]');
+    if (el) el.classList.add('err');
+  });
+  let target = -1;
+  if (text[pos] === '(' || text[pos] === ')') target = pos;
+  else if (pos > 0 && (text[pos - 1] === '(' || text[pos - 1] === ')')) target = pos - 1;
+  if (target >= 0 && info.pairs.has(target)) {
+    [target, info.pairs.get(target)].forEach((i) => {
+      const el = pre.querySelector('.tok-br[data-i="' + i + '"]');
+      if (el) el.classList.add('br-match');
+    });
+  }
+}
+
+/* ---------- 行号 / 滚动同步 ---------- */
+function syncEditorScroll() {
+  const ta = $('#editor');
+  const gi = $('#gutterInner');
+  const pre = $('#hlPre');
+  if (!ta) return;
+  if (gi) gi.style.transform = 'translateY(' + (-ta.scrollTop) + 'px)';
+  if (pre) pre.style.transform = 'translate(' + (-ta.scrollLeft) + 'px,' + (-ta.scrollTop) + 'px)';
+}
+function updateGutter() {
+  const ta = $('#editor');
+  const gi = $('#gutterInner');
+  if (!ta || !gi) return;
+  const n = ta.value.split('\n').length;
+  if (gi.dataset.n !== String(n)) {
+    gi.dataset.n = String(n);
+    let s = '';
+    for (let i = 1; i <= n; i++) s += (i === 1 ? '' : '\n') + i;
+    gi.textContent = s;
+  }
+  syncEditorScroll();
+}
+
+/* ---------- 函数上下文 / 占位符悬停提示 ---------- */
+function funcAt(text, pos) {
+  let depth = 0, open = -1;
+  for (let i = pos - 1; i >= 0; i--) {
+    const c = text[i];
+    if (c === ')') depth++;
+    else if (c === '(') {
+      if (depth === 0) { open = i; break; }
+      depth--;
+    }
+  }
+  if (open < 0) return null;
+  const m = /([A-Za-z_][A-Za-z0-9_.]*)\s*$/.exec(text.slice(Math.max(0, open - 48), open));
+  if (!m) return null;
+  const fn = FUNCS.find((f) => f.n.toLowerCase() === m[1].toLowerCase());
+  if (!fn) return null;
+  let d = 0, arg = 0, q = false;
+  for (let i = open + 1; i < pos; i++) {
+    const c = text[i];
+    if (c === '"') { q = !q; continue; }
+    if (q) continue;
+    if (c === '(') d++;
+    else if (c === ')') d--;
+    else if (c === ',' && d === 0) arg++;
+  }
+  if (d < 0) return null;
+  return { fn, arg: Math.min(arg, Math.max(0, fn.p.length - 1)) };
+}
+
+/* ---------- 占位符当作「背景板」：输入即覆盖、可整块删除、删空即复原 ---------- */
+const PH_RE = /<([A-Za-z\u4e00-\u9fa5][^\s<>=]{0,23})>/g;
+function phRanges(text) {
+  const out = [];
+  PH_RE.lastIndex = 0;
+  let m;
+  while ((m = PH_RE.exec(text))) out.push({ start: m.index, end: m.index + m[0].length, label: m[1] });
+  return out;
+}
+function phAt(text, pos, inclusiveEnd) {
+  for (const r of phRanges(text)) {
+    if (pos >= r.start && (inclusiveEnd ? pos <= r.end : pos < r.end)) return r;
+  }
+  return null;
+}
+function scanCalls(text) {
+  const calls = [];
+  const stack = [];
+  const n = text.length;
+  let i = 0, q = null;
+  while (i < n) {
+    const c = text[i];
+    if (q) {
+      if (c === q) { if (text[i + 1] === q) { i += 2; continue; } q = null; }
+      i++;
+      continue;
+    }
+    if (c === '"' || c === "'") { q = c; i++; continue; }
+    if (c === '/' && text[i + 1] === '/') { const j = text.indexOf('\n', i); i = j < 0 ? n : j; continue; }
+    if (c === '-' && text[i + 1] === '-') { const j = text.indexOf('\n', i); i = j < 0 ? n : j; continue; }
+    if (c === '/' && text[i + 1] === '*') { const j = text.indexOf('*/', i + 2); i = j < 0 ? n : j + 2; continue; }
+    if (c === '(') {
+      const m = /([A-Za-z_][A-Za-z0-9_]*)\s*$/.exec(text.slice(Math.max(0, i - 60), i));
+      stack.push({ name: m ? m[1].toUpperCase() : '', open: i, close: -1 });
+    } else if (c === ')') {
+      const call = stack.pop();
+      if (call) { call.close = i; calls.push(call); }
+    }
+    i++;
+  }
+  for (const c of stack) calls.push(c);
+  return calls;
+}
+function innermostCallAt(text, pos) {
+  let best = null;
+  for (const c of scanCalls(text)) {
+    const end = c.close < 0 ? text.length : c.close;
+    if (pos > c.open && pos <= end && (!best || c.open > best.open)) best = c;
+  }
+  return best;
+}
+function argSpanAt(text, call, pos) {
+  const stop = call.close < 0 ? text.length : call.close;
+  let depth = 0, q = null, start = call.open + 1, arg = 0;
+  for (let i = call.open + 1; i <= stop; i++) {
+    const c = i < stop ? text[i] : ',';
+    if (q) {
+      if (c === q) { if (i + 1 < stop && text[i + 1] === q) { i++; continue; } q = null; }
+      continue;
+    }
+    if (c === '"' || c === "'") { q = c; continue; }
+    if (c === '(') { depth++; continue; }
+    if (c === ')') { depth--; continue; }
+    if (c === ',' && depth === 0) {
+      if (pos <= i) return { arg, start, end: i };
+      arg++;
+      start = i + 1;
+    }
+  }
+  return { arg, start, end: stop };
+}
+/* 删除占位符时顺带吞掉紧邻的一个逗号 + 空格，避免留下「, ,」 */
+function chipDeleteSpan(text, ph) {
+  let a = ph.start, b = ph.end;
+  const before = text.slice(Math.max(0, a - 8), a);
+  const after = text.slice(b, b + 8);
+  const mb = /,[ \t]*$/.exec(before);
+  const ma = /^,[ \t]*/.exec(after);
+  if (mb) a -= mb[0].length;
+  else if (ma) b += ma[0].length;
+  return { a, b };
+}
+/* 光标处是空参数时，把该参数名还原成占位符并整段选中，方便直接输入覆盖 */
+function restoreSlotPlaceholder() {
+  const ta = $('#editor');
+  const pos = ta.selectionStart;
+  if (pos !== ta.selectionEnd) return false;
+  const text = ta.value;
+  if (phAt(text, pos, true) || phAt(text, Math.max(0, pos - 1), true)) return false;
+  const call = innermostCallAt(text, pos);
+  if (!call || !call.name) return false;
+  const fn = FUNCS.find((f) => f.n.toUpperCase() === call.name);
+  if (!fn) return false;
+  const span = argSpanAt(text, call, pos);
+  const raw = text.slice(span.start, span.end);
+  if (raw.trim() !== '') return false;
+  const label = fn.p[span.arg] || fn.p[fn.p.length - 1] || '值';
+  const lead = (raw.match(/^[ \t]*/) || [''])[0].length;
+  const at = span.start + lead;
+  const ph = '<' + label + '>';
+  ta.setRangeText(ph, at, at, 'end');
+  ta.selectionStart = at;
+  ta.selectionEnd = at + ph.length;
+  return true;
+}
+let tipEl = null;
+let hotPh = null;
+function setHotPh(el) {
+  if (hotPh === el) return;
+  if (hotPh) hotPh.classList.remove('hot');
+  hotPh = el;
+  if (hotPh) hotPh.classList.add('hot');
+}
+function hideTip() {
+  const t = $('#phTip');
+  if (t) t.hidden = true;
+  tipEl = null;
+  setHotPh(null);
+}
+function showPhTip(el, x, y) {
+  const tip = $('#phTip');
+  if (!tip) return;
+  setHotPh(el);
+  if (tipEl !== el) {
+    tipEl = el;
+    const ta = $('#editor');
+    const name = el.textContent.slice(1, -1);
+    const ctx = funcAt(ta.value, Number(el.dataset.i));
+    const hint = PARAM_HINTS[name] || { d: '这里需要填写「' + name + '」', x: '' };
+    const ex = funcArgExample(ctx && ctx.fn, ctx && ctx.arg) || hint.x;
+    const full = funcFullExample(ctx && ctx.fn);
+    tip.innerHTML =
+      '<div class="th"><code>&lt;' + esc(name) + '&gt;</code><span>' +
+      (ctx ? esc(ctx.fn.n) + ' · 第 ' + (ctx.arg + 1) + ' 个参数' : '参数占位符') + '</span></div>' +
+      '<div class="td">' + esc(hint.d) + '</div>' +
+      (ex ? '<div class="tx">例：' + esc(ex) + '</div>' : '') +
+      (full ? '<div class="tx2"><b>整段</b>：' + esc(full) + '</div>' : '');
+  }
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let left = x + 14;
+  let top = y + 16;
+  if (left + r.width > window.innerWidth - 8) left = x - r.width - 14;
+  if (top + r.height > window.innerHeight - 8) top = y - r.height - 14;
+  tip.style.left = Math.max(6, left) + 'px';
+  tip.style.top = Math.max(6, top) + 'px';
+}
+
+/* ---------- 列名补全 ---------- */
+const colState = { open: false, items: [], idx: 0, start: -1 };
+function measureWidth(s) {
+  const ruler = $('#ruler');
+  if (!ruler) return s.length * 8;
+  ruler.textContent = s.replace(/\t/g, '    ');
+  return ruler.getBoundingClientRect().width;
+}
+function caretPos() {
+  const ta = $('#editor');
+  const before = ta.value.slice(0, ta.selectionStart);
+  const nl = before.lastIndexOf('\n');
+  const line = (before.match(/\n/g) || []).length;
+  return {
+    x: 16 + measureWidth(before.slice(nl + 1)) - ta.scrollLeft,
+    y: 14 + line * 24 - ta.scrollTop
+  };
+}
+function positionColPanel() {
+  const panel = $('#colPanel');
+  const box = $('#editorBox');
+  if (!panel || !box) return;
+  const p = caretPos();
+  const left = Math.max(2, Math.min(p.x, box.clientWidth - 240));
+  let top = p.y + 26;
+  if (top + panel.offsetHeight > box.clientHeight - 6) top = Math.max(2, p.y - panel.offsetHeight - 6);
+  panel.style.left = left + 'px';
+  panel.style.top = top + 'px';
+}
+function renderColList() {
+  const t = state.tables.find((x) => x.id === state.current);
+  const list = $('#colList');
+  if (!t || !list) return;
+  list.innerHTML = colState.items.map((name, i) => {
+    const col = t.columns.find((c) => c.name === name);
+    const type = col ? (col.type === 'number' ? '数值' : col.type === 'date' ? '日期' : '文本') : '';
+    return '<li data-i="' + i + '" class="' + (i === colState.idx ? 'on' : '') + '"><span>' + esc(name) +
+      '</span><span class="ct">' + type + '</span></li>';
+  }).join('');
+}
+function closeCol() {
+  const p = $('#colPanel');
+  if (p) p.hidden = true;
+  colState.open = false;
+  colState.start = -1;
+}
+function openColPanel(q, start) {
+  const t = state.tables.find((x) => x.id === state.current);
+  if (!t) return false;
+  const query = String(q || '').toLowerCase();
+  const items = t.columns.map((c) => c.name).filter((n) => n.toLowerCase().indexOf(query) !== -1).slice(0, 60);
+  if (!items.length) { closeCol(); return false; }
+  colState.items = items;
+  colState.idx = 0;
+  colState.start = start;
+  colState.open = true;
+  const panel = $('#colPanel');
+  if (!panel) return false;
+  panel.hidden = false;
+  renderColList();
+  positionColPanel();
+  return true;
+}
+function maybeComplete() {
+  const ta = $('#editor');
+  if (!ta || ta.selectionStart !== ta.selectionEnd) { closeCol(); return; }
+  const pos = ta.selectionStart;
+  const before = ta.value.slice(Math.max(0, pos - 120), pos);
+  const m = /\[([^\[\]\n]*)$/.exec(before);
+  if (!m) { closeCol(); return; }
+  openColPanel(m[1], pos - m[1].length - 1);
+}
+function moveCol(d) {
+  if (!colState.items.length) return;
+  colState.idx = (colState.idx + d + colState.items.length) % colState.items.length;
+  const lis = $('#colList').children;
+  for (let i = 0; i < lis.length; i++) lis[i].classList.toggle('on', i === colState.idx);
+  if (lis[colState.idx]) lis[colState.idx].scrollIntoView({ block: 'nearest' });
+}
+function pickColumn(name) {
+  const ta = $('#editor');
+  if (!name || colState.start < 0) return;
+  const pos = ta.selectionStart;
+  if (colState.start > pos) return;
+  const before = ta.value.slice(0, colState.start);
+  const qualified = /'[^']*'\s*$/.test(before);
+  const t = state.tables.find((x) => x.id === state.current);
+  const text = qualified || !t ? '[' + name + ']' : daxRef(t.name, name);
+  ta.setRangeText(text, colState.start, pos, 'end');
+  ta.selectionStart = ta.selectionEnd = colState.start + text.length;
+  closeCol();
+  ta.focus();
+  afterEdit();
+}
+
+/* ---------- 缩进 ---------- */
+function afterEdit() {
+  updateGutter();
+  renderHighlight();
+  maybeComplete();
+  pushHistory();
+}
+function afterUserEdit(restore) {
+  if (restore) restoreSlotPlaceholder();
+  updateGutter();
+  renderHighlight();
+  maybeComplete();
+  hideTip();
+  state.dirty = true;
+  updateStale();
+  schedulePush();
+  scheduleSave();
+}
+function handleEnter(e) {
+  const ta = $('#editor');
+  const s = ta.selectionStart, en = ta.selectionEnd;
+  const v = ta.value;
+  const lineStart = v.lastIndexOf('\n', s - 1) + 1;
+  const line = v.slice(lineStart, s);
+  const indent = (line.match(/^[ \t]*/) || [''])[0];
+  const extra = /\(\s*$/.test(line) ? '    ' : '';
+  e.preventDefault();
+  ta.setRangeText('\n' + indent + extra, s, en, 'end');
+  afterEdit();
+}
+function changeIndent(dedent) {
+  const ta = $('#editor');
+  const v = ta.value;
+  const s = ta.selectionStart, en = ta.selectionEnd;
+  const start = v.lastIndexOf('\n', s - 1) + 1;
+  let end = v.indexOf('\n', en);
+  if (end < 0) end = v.length;
+  const lines = v.slice(start, end).split('\n').map((line) => (dedent ? line.replace(/^ {1,4}/, '') : '    ' + line));
+  const next = lines.join('\n');
+  ta.setRangeText(next, start, end, 'preserve');
+  ta.selectionStart = start;
+  ta.selectionEnd = start + next.length;
+  afterEdit();
+}
+
+function insertAtCursor(text, back) {
+  const ta = $('#editor');
+  const s = ta.selectionStart, e = ta.selectionEnd;
+  ta.setRangeText(text, s, e, 'end');
+  const pos = s + text.length - (back || 0);
+  ta.selectionStart = ta.selectionEnd = pos;
+  ta.focus();
+  afterEdit();
+}
+function insertFunction(f) {
+  const ta = $('#editor');
+  const caret = ta.selectionStart;
+  const before = ta.value.slice(0, caret);
+  const m = /[A-Za-z_][A-Za-z0-9_]*$/.exec(before);
+  let start = caret;
+  if (m && f.n.toLowerCase().startsWith(m[0].toLowerCase())) start = caret - m[0].length;
+  const lineStart = ta.value.lastIndexOf('\n', start - 1) + 1;
+  const indent = (ta.value.slice(lineStart, start).match(/^[ \t]*/) || [''])[0].length;
+  const text = snippetFor(f, indent);
+  ta.setRangeText(text, start, caret, 'end');
+  const rest = ta.value.slice(start);
+  const pm = /<[^\s<>]{1,24}>/.exec(rest);
+  if (pm) {
+    ta.selectionStart = start + pm.index;
+    ta.selectionEnd = start + pm.index + pm[0].length;
+  } else {
+    const pos = start + text.length - 1;
+    ta.selectionStart = ta.selectionEnd = pos;
+  }
+  ta.focus();
+  updateGutter();
+  renderHighlight();
+  closeFuncPanel();
+  $('#funcSearch').value = '';
+  setStatus('已插入 ' + f.n + ' · 按 Tab 跳到下一个参数');
+}
+function jumpPlaceholder(dir) {
+  const ta = $('#editor');
+  const text = ta.value;
+  const re = /<[^\s<>]{1,24}>/g;
+  let target = null, m;
+  if (dir > 0) {
+    re.lastIndex = ta.selectionEnd;
+    m = re.exec(text);
+    if (m) target = [m.index, m.index + m[0].length];
+  } else {
+    while ((m = re.exec(text))) {
+      if (m.index + m[0].length <= ta.selectionStart) target = [m.index, m.index + m[0].length];
+      else break;
+    }
+  }
+  if (!target) return false;
+  ta.focus();
+  ta.selectionStart = target[0];
+  ta.selectionEnd = target[1];
+  return true;
+}
+function buildSymbols() {
+  const bar = $('#symbolBar');
+  bar.innerHTML = SYMBOLS.map((s, i) =>
+    '<button class="chip' + (s.k ? ' keyword' : '') + '" data-i="' + i + '" title="' + esc(s.t || s.l) + '" aria-label="' + esc(s.t || s.l) + '">' + esc(s.l) + '</button>'
+  ).join('');
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    const s = SYMBOLS[Number(b.dataset.i)];
+    if (s) insertAtCursor(s.i, s.b);
+  });
+}
+
+/* ---------- 历史 / 剪贴板 / 本地保存 ---------- */
+const hist = { stack: [], idx: -1, timer: null };
+let saveTimer = null;
+
+function updateHistButtons() {
+  const u = $('#btnUndo'), r = $('#btnRedo');
+  if (u) u.disabled = hist.idx <= 0;
+  if (r) r.disabled = hist.idx >= hist.stack.length - 1;
+}
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem('dax-editor:v1', $('#editor').value); } catch (e) {}
+  }, 500);
+}
+function pushHistory() {
+  const ta = $('#editor');
+  if (!ta) return;
+  const cur = hist.stack[hist.idx];
+  if (cur && cur.v === ta.value) return;
+  hist.stack = hist.stack.slice(0, hist.idx + 1);
+  hist.stack.push({ v: ta.value, s: ta.selectionStart, e: ta.selectionEnd });
+  if (hist.stack.length > 50) hist.stack.shift();
+  hist.idx = hist.stack.length - 1;
+  updateHistButtons();
+  scheduleSave();
+}
+function schedulePush() {
+  clearTimeout(hist.timer);
+  hist.timer = setTimeout(pushHistory, 350);
+}
+function flushHistory() {
+  clearTimeout(hist.timer);
+  hist.timer = null;
+  pushHistory();
+}
+function applySnap(s) {
+  const ta = $('#editor');
+  ta.value = s.v;
+  ta.focus();
+  ta.selectionStart = s.s;
+  ta.selectionEnd = s.e;
+  updateGutter();
+  renderHighlight();
+  closeCol();
+  state.dirty = true;
+  updateStale();
+}
+function undoEdit() {
+  if (hist.idx <= 0) return;
+  hist.idx--;
+  applySnap(hist.stack[hist.idx]);
+  updateHistButtons();
+}
+function redoEdit() {
+  if (hist.idx >= hist.stack.length - 1) return;
+  hist.idx++;
+  applySnap(hist.stack[hist.idx]);
+  updateHistButtons();
+}
+function restoreLocal() {
+  try {
+    const v = localStorage.getItem('dax-editor:v1');
+    if (v) {
+      $('#editor').value = v;
+      updateGutter();
+      renderHighlight();
+    }
+  } catch (e) {}
+}
+/* ---------- 我的度量值（本地保存清单） ---------- */
+const MEAS_KEY = 'dax-editor:measures:v1';
+const MEAS_RESERVED = /^(VAR|RETURN|EVALUATE|DEFINE|MEASURE|ORDER\s+BY)\b/i;
+let MEASURES = [];
+let measBaseName = '';
+
+function loadMeasures() {
+  MEASURES = [];
+  try {
+    const raw = localStorage.getItem(MEAS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(arr)) {
+      MEASURES = arr
+        .filter((x) => x && typeof x.name === 'string' && typeof x.dax === 'string' && x.name.trim())
+        .map((x) => ({ name: x.name, dax: x.dax, ts: Number(x.ts) || 0 }));
+    }
+  } catch (e) {
+    MEASURES = [];
+  }
+}
+function saveMeasures() {
+  try {
+    localStorage.setItem(MEAS_KEY, JSON.stringify(MEASURES));
+    return true;
+  } catch (e) {
+    toast('保存失败：浏览器本地存储不可用或已满', 'err');
+    return false;
+  }
+}
+function measBody(dax) {
+  return String(dax || '').replace(/^\s*[^=\n]{1,80}=\s*/, '').replace(/\s+/g, ' ').trim();
+}
+function measSnippet(dax) {
+  const body = measBody(dax);
+  return body.length > 160 ? body.slice(0, 160) + '…' : body;
+}
+function detectMeasName(dax) {
+  const line = (String(dax || '').split('\n').find((l) => l.trim()) || '').trim();
+  if (!line || MEAS_RESERVED.test(line)) return '';
+  const m = line.match(/^(.*?)\s*=\s*(.*)$/);
+  if (!m) return '';
+  const left = m[1].trim().replace(/^'|'$/g, '');
+  if (!left || /[()[\]]/.test(left)) return '';
+  return left;
+}
+function rewriteMeasName(dax, name) {
+  const lines = String(dax).split('\n');
+  const i = lines.findIndex((l) => l.trim());
+  if (i < 0) return dax;
+  const m = lines[i].match(/^(.*?)\s*=\s*(.*)$/);
+  if (!m) return dax;
+  const indent = (lines[i].match(/^[ \t]*/) || [''])[0];
+  lines[i] = indent + name + (m[2].trim() ? ' = ' + m[2].replace(/^\s+/, '') : ' =');
+  return lines.join('\n');
+}
+function measIndexByName(name) {
+  const k = String(name || '').trim();
+  return MEASURES.findIndex((m) => m.name.trim() === k);
+}
+function renderMeasures() {
+  const ul = $('#measList');
+  if (!ul) return;
+  const cnt = $('#measCount');
+  if (cnt) cnt.textContent = MEASURES.length;
+  if (!MEASURES.length) {
+    ul.innerHTML = '<li class="mempty">还没有保存的度量值<br>写好 DAX 后，点编辑栏右上角的「保存」</li>';
+    return;
+  }
+  ul.innerHTML = MEASURES.map((m, i) =>
+    '<li class="mrow" data-i="' + i + '" title="' + esc(m.dax) + '">' +
+      '<span class="mnm">' + esc(m.name) + '</span>' +
+      '<button class="copybtn" data-copy="' + i + '" title="复制 DAX" aria-label="复制 DAX">⧉</button>' +
+      '<button class="delbtn" data-del="' + i + '" title="删除" aria-label="删除">×</button>' +
+    '</li>'
+  ).join('');
+}
+function openMeasSave() {
+  const ta = $('#editor');
+  if (!ta.value.trim()) { toast('编辑栏是空的，没有可保存的内容', 'err'); ta.focus(); return; }
+  measBaseName = detectMeasName(ta.value);
+  const inp = $('#measName');
+  inp.value = measBaseName;
+  $('#measPrev').textContent = measSnippet(ta.value);
+  $('#measMask').hidden = false;
+  updateMeasHint();
+  setTimeout(() => { inp.focus(); if (measBaseName) inp.select(); }, 0);
+}
+function closeMeasSave() {
+  $('#measMask').hidden = true;
+}
+function updateMeasHint() {
+  const name = $('#measName').value.trim();
+  const hint = $('#measHint');
+  if (!hint) return;
+  if (!name) { hint.textContent = measBaseName ? '名称取自编辑栏' : '请填写名称'; hint.className = 'hint'; return; }
+  if (measIndexByName(name) >= 0) { hint.textContent = '同名将覆盖'; hint.className = 'hint savewarn'; return; }
+  hint.textContent = measBaseName ? '名称取自编辑栏' : '新度量值';
+  hint.className = 'hint';
+}
+function doMeasSave() {
+  const ta = $('#editor');
+  const name = $('#measName').value.trim().replace(/^'|'$/g, '');
+  if (!name) { toast('请填写度量值名称', 'err'); $('#measName').focus(); return; }
+  if (/[=\n\r\t]/.test(name)) { toast('名称里不能有 = 或换行', 'err'); $('#measName').focus(); return; }
+  let dax = ta.value.replace(/\s+$/, '');
+  if (measBaseName && name !== measBaseName) {
+    dax = rewriteMeasName(dax, name);
+    flushHistory();
+    ta.value = dax;
+    ta.selectionStart = ta.selectionEnd = 0;
+    afterEdit();
+    state.dirty = true;
+    updateStale();
+  }
+  const i = measIndexByName(name);
+  const existed = i >= 0;
+  const item = { name, dax, ts: Date.now() };
+  if (existed) MEASURES[i] = item; else MEASURES.push(item);
+  MEASURES.sort((a, b) => b.ts - a.ts);
+  if (!saveMeasures()) { MEASURES = MEASURES.filter((m) => m !== item); renderMeasures(); return; }
+  renderMeasures();
+  closeMeasSave();
+  toast(existed ? '已更新「' + name + '」' : '已保存「' + name + '」');
+}
+function loadMeasure(i) {
+  const m = MEASURES[i];
+  if (!m) return;
+  const ta = $('#editor');
+  if (ta.value.trim() && ta.value.replace(/\s+$/, '') !== m.dax && !confirm('编辑栏已有内容，载入会用「' + m.name + '」替换。\n（载入后可 Ctrl+Z 撤销）继续？')) return;
+  flushHistory();
+  ta.value = m.dax;
+  ta.selectionStart = ta.selectionEnd = 0;
+  afterEdit();
+  state.dirty = true;
+  updateStale();
+  ta.focus();
+  setStatus('已载入「' + m.name + '」');
+  toast('已载入「' + m.name + '」，Ctrl+Z 可撤销');
+}
+function removeMeasure(i) {
+  const m = MEASURES[i];
+  if (!m) return;
+  if (!confirm('删除度量值「' + m.name + '」？\n只删本地清单里的这条，不影响 Power BI 模型。')) return;
+  MEASURES.splice(i, 1);
+  saveMeasures();
+  renderMeasures();
+  toast('已删除「' + m.name + '」');
+}
+function bindMeasUI() {
+  $('#btnSaveMeas').addEventListener('click', openMeasSave);
+  $('#measCancel').addEventListener('click', closeMeasSave);
+  $('#measSave').addEventListener('click', doMeasSave);
+  $('#measMask').addEventListener('mousedown', (e) => { if (e.target === $('#measMask')) closeMeasSave(); });
+  $('#measName').addEventListener('input', updateMeasHint);
+  $('#measName').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); doMeasSave(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeMeasSave(); }
+  });
+  $('#measList').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) { e.stopPropagation(); removeMeasure(Number(del.dataset.del)); return; }
+    const cp = e.target.closest('[data-copy]');
+    if (cp) { e.stopPropagation(); copyRef(MEASURES[Number(cp.dataset.copy)].dax); return; }
+    const row = e.target.closest('.mrow');
+    if (row) loadMeasure(Number(row.dataset.i));
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault();
+      if (!$('#measMask').hidden) doMeasSave(); else openMeasSave();
+    } else if (e.key === 'Escape' && !$('#measMask').hidden) {
+      closeMeasSave();
+    }
+  });
+}
+async function copyText(text) {
+  if (!text) return false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const tmp = document.createElement('textarea');
+    tmp.value = text;
+    tmp.style.position = 'fixed';
+    tmp.style.left = '-9999px';
+    tmp.style.top = '0';
+    document.body.appendChild(tmp);
+    tmp.focus();
+    tmp.select();
+    const ok = document.execCommand('copy');
+    tmp.remove();
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+async function copyRef(text) {
+  const ok = await copyText(text);
+  toast(ok ? '已复制 ' + text : '复制失败，请手动选择', ok ? '' : 'err');
+}
+async function copyEditor() {
+  const ta = $('#editor');
+  const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+  const text = sel || ta.value;
+  const ok = await copyText(text);
+  toast(ok ? (sel ? '已复制选中内容' : '已复制全部内容') : '复制失败，请按 Ctrl+C', ok ? '' : 'err');
+}
+async function pasteEditor() {
+  try {
+    const t = await navigator.clipboard.readText();
+    insertAtCursor(t, 0);
+    pushHistory();
+    toast('已粘贴');
+  } catch (e) {
+    toast('浏览器拒绝读取剪贴板，请按 Ctrl+V', 'err');
+  }
+}
+
+/* ---------- 启动 ---------- */
+function boot() {
+  buildSymbols();
+
+  const ta = $('#editor');
+  let guardRestore = false;
+  let lastDeleteHadContent = false;
+  ta.addEventListener('input', (e) => {
+    const type = e.inputType || '';
+    const skip = guardRestore;
+    guardRestore = false;
+    const restore = type.indexOf('delete') === 0 && !skip && lastDeleteHadContent;
+    lastDeleteHadContent = false;
+    afterUserEdit(restore);
+  });
+  ta.addEventListener('beforeinput', (e) => {
+    const type = e.inputType || '';
+    if (!type || type.indexOf('insertCompositionText') === 0 || type.indexOf('deleteCompositionText') === 0) return;
+    const s = ta.selectionStart, en = ta.selectionEnd;
+    const text = ta.value;
+    if (type.indexOf('insert') === 0) {
+      if (s !== en) return;
+      const ph = phAt(text, s, true);
+      if (!ph) return;
+      let ins = e.data;
+      if (ins == null && e.dataTransfer) ins = e.dataTransfer.getData('text/plain');
+      if (ins == null || ins === '') return;
+      e.preventDefault();
+      ta.setRangeText(ins, ph.start, ph.end, 'end');
+      afterUserEdit(false);
+      return;
+    }
+    if (type.indexOf('delete') === 0) {
+      const ranges = phRanges(text);
+      const call0 = innermostCallAt(text, s);
+      if (call0) {
+        const sp0 = argSpanAt(text, call0, s);
+        lastDeleteHadContent = /[^\s<>,()]/.test(text.slice(sp0.start, sp0.end));
+      } else lastDeleteHadContent = false;
+      if (s !== en) {
+        const hit = ranges.filter((r) => r.start < en && r.end > s);
+        if (!hit.length) return;
+        const onlyPh = text.slice(s, en).replace(/<([A-Za-z\u4e00-\u9fa5][^\s<>=]{0,23})>/g, '').trim() === '';
+        if (onlyPh) {
+          e.preventDefault();
+          ta.setRangeText('', s, en, 'end');
+          ta.selectionStart = ta.selectionEnd = s;
+          afterUserEdit(false);
+          return;
+        }
+        const covered = hit.every((r) => r.start >= s && r.end <= en);
+        if (!covered) {
+          e.preventDefault();
+          let a = s, b = en;
+          for (const r of hit) { a = Math.min(a, r.start); b = Math.max(b, r.end); }
+          ta.setRangeText('', a, b, 'end');
+          ta.selectionStart = ta.selectionEnd = a;
+          afterUserEdit(false);
+          guardRestore = false;
+          return;
+        }
+        guardRestore = true;
+        return;
+      }
+      const back = type.indexOf('Backward') >= 0;
+      const ph = phAt(text, back ? Math.max(0, s - 1) : s, true);
+      if (ph) {
+        e.preventDefault();
+        const span = chipDeleteSpan(text, ph);
+        ta.setRangeText('', span.a, span.b, 'end');
+        ta.selectionStart = ta.selectionEnd = span.a;
+        afterUserEdit(false);
+        return;
+      }
+      return;
+    }
+  });
+  ta.addEventListener('scroll', () => { syncEditorScroll(); hideTip(); closeCol(); });
+  ta.addEventListener('click', () => {
+    const s = ta.selectionStart;
+    if (s === ta.selectionEnd) {
+      const ph = phAt(ta.value, s, true);
+      if (ph) { ta.selectionStart = ph.start; ta.selectionEnd = ph.end; }
+    }
+    markBrackets();
+    hideTip();
+  });
+  ta.addEventListener('keyup', (e) => { if (/^(Arrow|Home|End|Page)/.test(e.key)) markBrackets(); });
+  ta.addEventListener('compositionstart', () => { $('#editorBox').classList.add('composing'); hideTip(); });
+  ta.addEventListener('compositionend', () => {
+    $('#editorBox').classList.remove('composing');
+    renderHighlight();
+  });
+  ta.addEventListener('mousemove', (e) => {
+    if (e.buttons) return;
+    const phs = $('#hlPre').querySelectorAll('.tok-ph');
+    for (const el of phs) {
+      const r = el.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+        showPhTip(el, e.clientX, e.clientY);
+        return;
+      }
+    }
+    hideTip();
+  });
+  ta.addEventListener('mouseleave', hideTip);
+  ta.addEventListener('blur', () => {
+    setTimeout(() => { if (document.activeElement !== ta) closeCol(); }, 120);
+  });
+  ta.addEventListener('keydown', (e) => {
+    const mod = e.ctrlKey || e.metaKey || e.altKey;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoEdit(); return; }
+      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redoEdit(); return; }
+    }
+    if (colState.open) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); moveCol(1); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); moveCol(-1); return; }
+      if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
+        e.preventDefault();
+        pickColumn(colState.items[colState.idx]);
+        return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); closeCol(); return; }
+    }
+    if (e.key === 'Enter' && !mod && !e.shiftKey) { handleEnter(e); return; }
+    if (e.key === 'Tab' && !mod) {
+      e.preventDefault();
+      if (e.shiftKey) { changeIndent(true); return; }
+      if (!jumpPlaceholder(1)) {
+        if (ta.selectionStart !== ta.selectionEnd) changeIndent(false);
+        else insertAtCursor('    ', 0);
+      }
+    }
+  });
+  $('#colList').addEventListener('mousedown', (e) => e.preventDefault());
+  $('#colList').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-i]');
+    if (li) pickColumn(colState.items[Number(li.dataset.i)]);
+  });
+
+  ta.addEventListener('paste', (e) => {
+    const cd = e.clipboardData || window.clipboardData;
+    const text = cd ? (cd.getData('text/plain') || cd.getData('text')) : '';
+    if (!text) return;
+    e.preventDefault();
+    if (ta.selectionStart === ta.selectionEnd) {
+      const ph = phAt(ta.value, ta.selectionStart, false);
+      if (ph) { ta.selectionStart = ph.start; ta.selectionEnd = ph.end; }
+    }
+    insertAtCursor(text, 0);
+  });
+  document.addEventListener('paste', (e) => {
+    if (document.activeElement === ta) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    const cd = e.clipboardData;
+    const text = cd ? (cd.getData('text/plain') || cd.getData('text')) : '';
+    if (!text) return;
+    e.preventDefault();
+    ta.focus();
+    insertAtCursor(text, 0);
+  });
+  updateGutter();
+  renderHighlight();
+  $('#funcCount').textContent = FUNCS.length + ' 个';
+  bindLibUI();
+  syncFuncCount();
+
+  const fsInput = $('#funcSearch');
+  fsInput.addEventListener('focus', openFuncPanel);
+  fsInput.addEventListener('input', () => { funcState.active = 0; openFuncPanel(); renderFuncList(); });
+  fsInput.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); openFuncPanel(); moveFunc(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveFunc(-1); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const r = funcState.results[funcState.active];
+      if (r) insertFunction(r.f);
+    } else if (e.key === 'Escape') {
+      closeFuncPanel();
+      fsInput.blur();
+    }
+  });
+  $('#funcList').addEventListener('mousedown', (e) => e.preventDefault());
+  $('#funcList').addEventListener('click', (e) => {
+    const li = e.target.closest('.fitem');
+    if (!li) return;
+    const r = funcState.results[Number(li.dataset.i)];
+    if (r) insertFunction(r.f);
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (!e.target.closest('.searchwrap')) closeFuncPanel();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    e.preventDefault();
+    fsInput.focus();
+  });
+
+  $('#btnImport').addEventListener('click', () => $('#fileInput').click());
+  $('#fileInput').addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    handleFiles(files);
+  });
+  $('#tableSelect').addEventListener('change', (e) => setCurrent(e.target.value));
+
+  $('#btnQuery').addEventListener('click', runQuery);
+  $('#btnUndo').addEventListener('click', undoEdit);
+  $('#btnRedo').addEventListener('click', redoEdit);
+  $('#btnCopy').addEventListener('click', copyEditor);
+  $('#btnPaste').addEventListener('click', pasteEditor);
+  loadMeasures();
+  renderMeasures();
+  bindMeasUI();
+
+  $('#tableList').addEventListener('click', (e) => {
+    const item = e.target.closest('.titem');
+    if (!item) return;
+    const cp = e.target.closest('.copybtn');
+    if (cp) { e.stopPropagation(); copyRef(cp.dataset.copy); return; }
+    const del = e.target.closest('.delbtn');
+    if (del) {
+      e.stopPropagation();
+      const t = state.tables.find((x) => x.id === item.dataset.id);
+      if (t && confirm('移除表「' + t.name + '」？\n只从当前工作区移除，磁盘上的原文件不受影响。')) removeTable(t.id);
+      return;
+    }
+    if (e.target.classList && e.target.classList.contains('tcheck')) {
+      if (e.target.checked) state.selected.add(item.dataset.id);
+      else state.selected.delete(item.dataset.id);
+      renderColumns();
+      return;
+    }
+    setCurrent(item.dataset.id);
+  });
+
+  $('#columnList').addEventListener('click', (e) => {
+    const cp = e.target.closest('.copybtn');
+    if (cp) { e.stopPropagation(); copyRef(cp.dataset.copy); return; }
+    const item = e.target.closest('.citem');
+    if (!item) return;
+    insertAtCursor(daxRef(item.dataset.table, item.dataset.name), 0);
+  });
+
+  const tabs = $('#previewTabs');
+  tabs.addEventListener('click', () => {});
+
+  const host = $('#previewBody');
+  host.addEventListener('click', (e) => {
+    const th = e.target.closest('thead tr:first-child th');
+    if (!th) return;
+    const t = activeTable();
+    if (!t) return;
+    const col = Number(th.dataset.col);
+    const cur = state.sort[t.id];
+    state.sort[t.id] = { col, dir: cur && cur.col === col ? -cur.dir : 1 };
+    state.page[t.id] = 1;
+    renderPreview();
+  });
+
+  let filterTimer = null;
+  host.addEventListener('input', (e) => {
+    const inp = e.target.closest('tr.flt input');
+    if (!inp) return;
+    const t = activeTable();
+    if (!t) return;
+    state.filter[t.id] = state.filter[t.id] || {};
+    state.filter[t.id][inp.dataset.col] = inp.value;
+    state.page[t.id] = 1;
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(refreshRows, 120);
+  });
+
+  $('#previewFoot').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-pg]');
+    if (!b) return;
+    const t = activeTable();
+    if (!t) return;
+    const delta = b.dataset.pg === 'next' ? 1 : -1;
+    state.page[t.id] = Math.max(1, (state.page[t.id] || 1) + delta);
+    refreshRows();
+  });
+
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => {
+    if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
+    dragDepth++;
+    $('#dropmask').classList.add('on');
+  });
+  window.addEventListener('dragover', (e) => { e.preventDefault(); });
+  window.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) $('#dropmask').classList.remove('on');
+  });
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    $('#dropmask').classList.remove('on');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+  });
+
+  restoreLocal();
+  renderAll();
+  updateStale();
+  pushHistory();
+  setStatus('就绪 · 先导入表', '0 张表');
+}
+
+/* 测试钩子（Node 单测用） */
+if (typeof window !== 'undefined') {
+  window.__test = { parseCsv, detectDelimiter, makeTable, readXlsx, unzip, decodeBuffer, detectHeader, inferColumn, normDate, colIndex, serialToIso, state, handleFiles, renderAll, FUNCS, searchFuncs, highlightDax, snippetFor, evalDaxQuery, evalDaxInput, daxParse, daxParseDefine, parenPairs, FUNC_EXAMPLES, funcArgExample, funcFullExample, phRanges, innermostCallAt, argSpanAt, parseFuncText, funcToText, normalizeFunc, libApply, libRemove, libReset, getFuncs: () => FUNCS, seedFuncs, filterLib,
+    MEAS_KEY, loadMeasures, saveMeasures, detectMeasName, rewriteMeasName, measSnippet,
+    doMeasSave, loadMeasure, removeMeasure, renderMeasures, openMeasSave, getMeasures: () => MEASURES,
+    setMeasures: (arr) => { MEASURES = arr; } };
+}
+if (typeof document !== 'undefined') boot();
+</script>
+</body>
+</html>
