@@ -202,6 +202,8 @@ table.pv td.nodata{text-align:center;color:var(--ink3);padding:26px;font-size:12
 .linkbtn.danger{color:#c0392b}
 .linkbtn.danger:hover{background:#fdecec}
 .libfoot{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--ink3);background:#fbfcfd;flex:none}
+#libStore.ok{color:var(--ok)}
+#libStore.bad{color:#b42318;font-weight:600}
 .libempty{padding:30px;text-align:center;color:var(--ink3);font-size:12px}
 .libeditbody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;padding:12px;min-height:0}
 .libeditmain{display:flex;flex-direction:column;gap:8px;min-height:0}
@@ -374,7 +376,8 @@ table.pv td.nodata{text-align:center;color:var(--ink3);padding:26px;font-size:12
       <div class="libfoot">
         <span id="libSelInfo">未选择</span>
         <span style="flex:1"></span>
-        <span class="hint">改动保存在本机浏览器 · 换电脑请用「导出 / 导入」</span>
+        <span id="libStore" class="hint">本机存储：检查中…</span>
+        <span class="hint">换电脑请用「导出 / 导入」</span>
       </div>
     </div>
 
@@ -450,17 +453,18 @@ const state = {
   page: {},
   seq: 0,
   result: null,
-  dirty: false
+  dirty: false,
+  storageOk: null
 };
 
 /* ---------- 提示 ---------- */
 let toastTimer = null;
-function toast(msg, kind) {
+function toast(msg, kind, ms) {
   const el = $('#toast');
   el.textContent = msg;
   el.className = 'show' + (kind ? ' ' + kind : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = ''; }, 3600);
+  toastTimer = setTimeout(() => { el.className = ''; }, ms || 3600);
 }
 function setStatus(text, meta) {
   $('#statusText').textContent = text;
@@ -2218,6 +2222,7 @@ const BUILTIN_EXAMPLES = {
 };
 /* ---------- 函数库：可增 / 删 / 查 / 改，支持批量导入导出 ---------- */
 const LIB_KEY = 'dax-editor:funcs:v1';
+const LIB_TS_KEY = 'dax-editor:funcs:ts';
 const LIB_CATS = ['聚合', '筛选', '逻辑', '数学', '文本', '时间', '表', '关系', '自定义'];
 const LIB_FIELDS = {
   '名称': 'cn', '中文名': 'cn', '中文': 'cn',
@@ -2230,7 +2235,7 @@ const LIB_FIELDS = {
 };
 let FUNC_EXAMPLES = {};
 let FUNC_EXAMPLE_BY_NAME = new Map();
-const libState = { q: '', cat: '', sel: new Set(), mode: 'list', editNames: [], custom: false, storeFailed: false, timer: null };
+const libState = { q: '', cat: '', sel: new Set(), mode: 'list', editNames: [], custom: false, storeFailed: false, timer: null, savedTs: 0, editDirty: false };
 
 function paramsFromSig(sig) {
   const out = [];
@@ -2354,6 +2359,7 @@ function loadFuncLib() {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(LIB_KEY);
       if (raw) arr = JSON.parse(raw);
+      libState.savedTs = Number(localStorage.getItem(LIB_TS_KEY) || 0) || 0;
     }
   } catch (e) { arr = null; }
   if (Array.isArray(arr)) {
@@ -2364,14 +2370,59 @@ function loadFuncLib() {
 }
 function saveFuncLib() {
   try {
-    if (typeof localStorage === 'undefined') return false;
+    if (typeof localStorage === 'undefined') { libState.storeFailed = true; return false; }
     localStorage.setItem(LIB_KEY, JSON.stringify(FUNCS));
+    const ts = Date.now();
+    localStorage.setItem(LIB_TS_KEY, String(ts));
+    libState.savedTs = ts;
     libState.storeFailed = false;
     return true;
   } catch (e) {
     libState.storeFailed = true;
+    markStorageFailed();
     return false;
   }
+}
+function refreshLibIfNewer() {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const ts = Number(localStorage.getItem(LIB_TS_KEY) || 0);
+    if (!ts || ts <= (libState.savedTs || 0)) return false;
+    initFuncLib();
+    toast('已载入另一个窗口保存的最新函数库');
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+function markStorageFailed() {
+  if (state.storageOk === false) return;
+  state.storageOk = false;
+  if (typeof document === 'undefined') return;
+  updateLibStore();
+  toast('浏览器不允许写入本机存储（隐私模式 / 策略 / 配额）：改动只在当前窗口有效，请用「导出」备份', 'err', 7000);
+}
+function storageProbe() {
+  try {
+    const k = '__dax_probe__';
+    localStorage.setItem(k, '1');
+    const v = localStorage.getItem(k);
+    localStorage.removeItem(k);
+    return v === '1';
+  } catch (e) {
+    return false;
+  }
+}
+function updateLibStore() {
+  const el = $('#libStore');
+  if (!el) return;
+  if (libState.storeFailed || state.storageOk === false) {
+    el.textContent = '⚠ 未写入本机（仅本次窗口有效）';
+    el.className = 'hint bad';
+    return;
+  }
+  el.textContent = '已存本机 · ' + FUNCS.length + ' 条';
+  el.className = 'hint ok';
 }
 function initFuncLib() {
   replaceFuncs(loadFuncLib());
@@ -2386,20 +2437,27 @@ function syncFuncCount() {
 function commitFuncLib(msg, opts) {
   const o = opts || {};
   rebuildFuncIndexes();
+  let ok = true;
   if (o.noSave) {
     try { if (typeof localStorage !== 'undefined') localStorage.removeItem(LIB_KEY); } catch (e) {}
     libState.custom = false;
+    libState.storeFailed = false;
   } else {
-    saveFuncLib();
+    ok = saveFuncLib();
     libState.custom = true;
   }
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined') return ok;
+  updateLibStore();
   syncFuncCount();
   const panel = $('#funcPanel');
   if (panel && !panel.hidden) renderFuncList();
   const mask = $('#libMask');
   if (mask && !mask.hidden) renderLib();
-  if (msg) toast(msg);
+  if (msg) {
+    if (ok) toast(msg);
+    else toast('没存进去：浏览器不允许写本机存储，本次改动只在当前窗口有效', 'err', 6000);
+  }
+  return ok;
 }
 function libApply(list, policy) {
   let added = 0, updated = 0, skipped = 0;
@@ -2460,11 +2518,13 @@ function renderLib() {
   all.indeterminate = !all.checked && rows.some((f) => libState.sel.has(f.n));
   $('#libCount').textContent = rows.length === FUNCS.length ? FUNCS.length + ' 个' : rows.length + ' / ' + FUNCS.length + ' 个';
   $('#libSelInfo').textContent = libState.sel.size ? '已选 ' + libState.sel.size + ' 个' : '未选择';
+  updateLibStore();
   $('#libDel').disabled = !libState.sel.size;
   $('#libBatch').disabled = !libState.sel.size;
 }
 function openLib() {
-  libState.mode = 'list'; libState.q = ''; libState.cat = ''; libState.sel.clear();
+  refreshLibIfNewer();
+  libState.mode = 'list'; libState.q = ''; libState.cat = ''; libState.sel.clear(); libState.editDirty = false;
   const s = $('#libSearch');
   if (s) s.value = '';
   const cats = Array.from(new Set(FUNCS.map((f) => f.c))).sort((a, b) => String(a).localeCompare(String(b), 'zh'));
@@ -2478,13 +2538,17 @@ function openLib() {
   s.focus();
 }
 function closeLib() {
+  if (libState.mode === 'edit' && libState.editDirty && !confirm('「保存」还没点过，现在关闭会丢掉刚写的内容。\n确定放弃吗？')) return false;
+  libState.editDirty = false;
   $('#libMask').hidden = true;
   libState.mode = 'list';
   syncFuncCount();
+  return true;
 }
 function openLibEditor(names, mode, title) {
   const list = names || [];
   libState.mode = mode || 'new';
+  libState.editDirty = false;
   libState.editNames = list.slice();
   const text = list.map((n) => {
     const f = FUNCS.find((x) => x.n === n);
@@ -2502,11 +2566,14 @@ function openLibEditor(names, mode, title) {
   $('#libText').focus();
 }
 function closeLibEditor() {
+  if (libState.editDirty && !confirm('「保存」还没点过，返回列表会丢掉刚写的内容。\n确定放弃吗？')) return false;
+  libState.editDirty = false;
   libState.mode = 'list';
   libState.editNames = [];
   $('#libEditView').hidden = true;
   $('#libListView').hidden = false;
   renderLib();
+  return true;
 }
 function updateLibPreview() {
   const r = parseFuncText($('#libText').value);
@@ -2543,6 +2610,7 @@ function libSaveEdit() {
     if (drop.length) { libRemoveQuiet(drop); removed = drop.length; }
   }
   commitFuncLib('已保存：新增 ' + added + ' · 更新 ' + updated + (skipped ? ' · 跳过 ' + skipped : '') + (removed ? ' · 删除 ' + removed : ''));
+  libState.editDirty = false;
   closeLibEditor();
 }
 function libRemoveQuiet(names) {
@@ -2631,6 +2699,7 @@ function bindLibUI() {
     } catch (err) { toast('读取失败：' + (err && err.message ? err.message : err), 'err'); }
   });
   $('#libText').addEventListener('input', () => {
+    libState.editDirty = true;
     $('#libSave').disabled = !$('#libText').value.trim();
     clearTimeout(libState.timer);
     libState.timer = setTimeout(updateLibPreview, 180);
@@ -3344,7 +3413,7 @@ function updateHistButtons() {
 function scheduleSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem('dax-editor:v1', $('#editor').value); } catch (e) {}
+    try { localStorage.setItem('dax-editor:v1', $('#editor').value); } catch (e) { markStorageFailed(); }
   }, 500);
 }
 function pushHistory() {
@@ -3427,7 +3496,7 @@ function saveMeasures() {
     localStorage.setItem(MEAS_KEY, JSON.stringify(MEASURES));
     return true;
   } catch (e) {
-    toast('保存失败：浏览器本地存储不可用或已满', 'err');
+    markStorageFailed();
     return false;
   }
 }
@@ -3626,6 +3695,10 @@ async function pasteEditor() {
 /* ---------- 启动 ---------- */
 function boot() {
   buildSymbols();
+  state.storageOk = storageProbe();
+  if (!state.storageOk) {
+    setTimeout(() => toast('浏览器不允许写入本机存储（隐私模式 / 策略 / 配额）：函数库、度量值、编辑内容刷新后都不会保留，请用「导出」备份', 'err', 9000), 600);
+  }
 
   const ta = $('#editor');
   let guardRestore = false;
@@ -3841,6 +3914,7 @@ function boot() {
   $('#btnPaste').addEventListener('click', pasteEditor);
   loadMeasures();
   renderMeasures();
+  updateLibStore();
   bindMeasUI();
 
   $('#tableList').addEventListener('click', (e) => {
@@ -3941,7 +4015,8 @@ if (typeof window !== 'undefined') {
   window.__test = { parseCsv, detectDelimiter, makeTable, readXlsx, unzip, decodeBuffer, detectHeader, inferColumn, normDate, colIndex, serialToIso, state, handleFiles, renderAll, FUNCS, searchFuncs, highlightDax, snippetFor, evalDaxQuery, evalDaxInput, daxParse, daxParseDefine, parenPairs, FUNC_EXAMPLES, funcArgExample, funcFullExample, phRanges, innermostCallAt, argSpanAt, parseFuncText, funcToText, normalizeFunc, libApply, libRemove, libReset, getFuncs: () => FUNCS, seedFuncs, filterLib,
     MEAS_KEY, loadMeasures, saveMeasures, detectMeasName, rewriteMeasName, measSnippet,
     doMeasSave, loadMeasure, removeMeasure, renderMeasures, openMeasSave, getMeasures: () => MEASURES,
-    setMeasures: (arr) => { MEASURES = arr; } };
+    setMeasures: (arr) => { MEASURES = arr; },
+    saveFuncLib, commitFuncLib, storageProbe, updateLibStore, markStorageFailed, getLibState: () => libState };
 }
 if (typeof document !== 'undefined') boot();
 </script>

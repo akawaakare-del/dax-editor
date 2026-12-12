@@ -115,6 +115,7 @@ const child = spawn(EDGE, [
 
 let cdp = null;
 let errors = [];
+const dialogs = [];
 
 try {
   console.log('S1-S4 浏览器 E2E（Edge headless + CDP）');
@@ -146,6 +147,10 @@ try {
     }
     if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
       errors.push('log: ' + msg.params.entry.text);
+    }
+    if (msg.method === 'Page.javascriptDialogOpening') {
+      dialogs.push({ type: msg.params.type, message: msg.params.message });
+      cdp.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
     }
   });
 
@@ -1172,6 +1177,46 @@ RETURN _HKD`;
   eq('S12 删除后计数 1', await cdp.eval(`document.getElementById('measCount').textContent`), '1');
   eq('S12 删除已落盘', await cdp.eval(`JSON.parse(localStorage.getItem('dax-editor:measures:v1')).length`), 1);
   await cdp.eval(`localStorage.removeItem('dax-editor:measures:v1')`);
+
+  // ---------- S13 本机存储被拒 ----------
+  // 先验：编辑页写了内容但没点保存，直接返回列表要拦一下
+  dialogs.length = 0;
+  await cdp.eval(`document.getElementById('btnLib').click()`);
+  await waitFor(() => cdp.eval(`!document.getElementById('libMask').hidden`), 5000, '函数库弹窗');
+  await cdp.eval(`document.getElementById('libNew').click()`);
+  await waitFor(() => cdp.eval(`!document.getElementById('libEditView').hidden`), 5000, '新增页');
+  await cdp.eval(`(() => { const t = document.getElementById('libText'); t.value = '名称：UNSAVED\\n说明：没点保存\\n函数：UNSAVED(<值>)'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await cdp.eval(`(() => { window.__lastConfirm = ''; window.confirm = (m) => { window.__lastConfirm = m; return false; }; return true; })()`);
+  await cdp.eval(`document.getElementById('libEditBack').click()`);
+  await sleep(250);
+  ok('S13 没点保存就返回要拦一下', /还没点过/.test(await cdp.eval(`window.__lastConfirm`)), JSON.stringify(await cdp.eval(`window.__lastConfirm`)));
+  eq('S13 选「取消」就留在编辑页', await cdp.eval(`document.getElementById('libEditView').hidden`), false);
+  ok('S13 拦下后这条没进库', !(await cdp.eval(`window.__test.getFuncs().some(f => f.n === 'UNSAVED')`)));
+  await cdp.eval(`window.confirm = () => true`);
+  await cdp.eval(`document.getElementById('libEditBack').click()`);
+  await sleep(200);
+  eq('S13 确认放弃后回到列表', await cdp.eval(`document.getElementById('libEditView').hidden`), true);
+
+  await cdp.eval(`document.getElementById('btnLib').click()`);
+  await waitFor(() => cdp.eval(`!document.getElementById('libMask').hidden`), 5000, '函数库弹窗');
+  await cdp.eval(`(() => { window.__origSetItem = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new DOMException('QuotaExceededError'); }; return true; })()`);
+  await cdp.eval(`(() => { const t = document.getElementById('toast'); t.className = ''; t.textContent = ''; return true; })()`);
+  await cdp.eval(`window.__test.libApply([{ n: 'NOSTORE', cn: '写不进去', d: '存储被拒测试', s: 'NOSTORE(<值>)' }], 'skip')`);
+  await sleep(300);
+  const storeState = await cdp.eval(`({
+    toast: document.getElementById('toast').textContent,
+    cls: document.getElementById('libStore').className,
+    txt: document.getElementById('libStore').textContent
+  })`);
+  ok('S13 存不进去时必须报错而不是说已保存', /没存进去|存储/.test(storeState.toast), JSON.stringify(storeState.toast));
+  eq('S13 页脚标红', /\bbad\b/.test(storeState.cls), true);
+  ok('S13 页脚写明未写入', String(storeState.txt).includes('未写入'), storeState.txt);
+  await cdp.eval(`(() => { Storage.prototype.setItem = window.__origSetItem; return true; })()`);
+  await cdp.eval(`window.__test.libReset(false)`);
+  await sleep(250);
+  eq('S13 恢复内置后 76 条', await cdp.eval(`window.__test.getFuncs().length`), 76);
+  await cdp.eval(`document.getElementById('libClose').click()`);
+  await sleep(150);
 
   eq('A1 控制台零报错', errors, []);
 } catch (e) {

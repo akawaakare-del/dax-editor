@@ -760,6 +760,35 @@ await check('S12 度量值清单本地往返：坏条目被过滤', () => {
   if (T.getMeasures().length !== 0) throw new Error('坏 JSON 应清空');
 });
 
+await check('S13 本机存储被拒：不能谎报「已保存」', () => {
+  const good = new Map();
+  sandbox.localStorage = {
+    getItem: (k) => (good.has(k) ? good.get(k) : null),
+    setItem: (k, v) => { good.set(k, String(v)); },
+    removeItem: (k) => { good.delete(k); }
+  };
+  T.libReset();
+  if (T.getFuncs().length !== 76) throw new Error('初始 ' + T.getFuncs().length);
+  if (T.saveFuncLib() !== true) throw new Error('正常写入应成功');
+  if (T.commitFuncLib(null) !== true) throw new Error('正常提交应返回 true');
+  if (T.getLibState().storeFailed) throw new Error('不该标记失败');
+  if (T.storageProbe() !== true) throw new Error('探针应返回 true');
+
+  sandbox.localStorage = {
+    getItem: () => null,
+    setItem: () => { throw new Error('QuotaExceededError'); },
+    removeItem: () => {}
+  };
+  T.libReset();
+  T.libApply([{ n: 'NOSTORE', d: '写不进去', s: 'NOSTORE(<值>)' }], 'skip');
+  if (T.saveFuncLib() !== false) throw new Error('写入应失败');
+  if (!T.getLibState().storeFailed) throw new Error('应标记 storeFailed');
+  if (T.storageProbe() !== false) throw new Error('探针应返回 false');
+  if (T.commitFuncLib(null) !== false) throw new Error('提交应返回 false（界面据此报错）');
+  if (!T.getFuncs().some((f) => f.n === 'NOSTORE')) throw new Error('内存里应保留改动');
+  T.libReset();
+});
+
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
 if (fail) {
   console.log(failures.join('\n'));
