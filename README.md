@@ -52,7 +52,8 @@ RETURN DIVIDE(_amt, _cnt, 0)
   - 筛选与表：`CALCULATE` `FILTER` `ALL` `VALUES` `DISTINCT` `SELECTEDVALUE` `HASONEVALUE` `SUMMARIZE` `SUMMARIZECOLUMNS` `ADDCOLUMNS` `SELECTCOLUMNS` `TOPN`
   - 逻辑与数学：`IF` `SWITCH` `AND` `OR` `NOT` `IFERROR` `COALESCE` `ISBLANK` `DIVIDE` `ROUND` `INT` `ABS` `MOD`
   - 文本：`CONCATENATE` `CONCATENATEX` `LEFT` `RIGHT` `MID` `LEN` `TRIM` `SUBSTITUTE` `SEARCH` `VALUE`
-  - 日期时间：`DATE` `YEAR` `MONTH` `DAY` `DATEVALUE` `NOW` `TODAY` `HOUR` `MINUTE` `SECOND` `DATEADD` `EDATE` `DATEDIFF`
+  - 日期时间：`DATE` `YEAR` `MONTH` `DAY` `DATEVALUE` `NOW` `TODAY` `HOUR` `MINUTE` `SECOND` `DATEADD` `EDATE` `DATEDIFF` `EOMONTH` `STARTOFMONTH`
+  - `EOMONTH` / `STARTOFMONTH` 是引擎内置的（函数库里默认没有词条，想要搜索提示就把词条自己导入一条，不影响计算）
 - **明确不支持（报「暂不支持的函数」，不会给错数）**：`CALCULATETABLE` `ALLEXCEPT` `ALLSELECTED` `REMOVEFILTERS` `KEEPFILTERS` `ISFILTERED` `CROSSFILTER` `FORMAT` `SAMEPERIODLASTYEAR` `TOTALYTD` `DATESYTD` `PREVIOUSYEAR` `PREVIOUSMONTH` `RELATED` `RELATEDTABLE` `USERELATIONSHIP` `RANKX`
 - 表名含中文 / 空格时用单引号 `'表名'[列]`；纯英文标识符可省略引号（`table[column]`）
 
@@ -82,8 +83,8 @@ RETURN DIVIDE(_amt, _cnt, 0)
 20261204-dax-editor-sprint.md     # 迭代记录：S1–S12 目标、验收项、变更记录
 20261204-示例数据-100行.csv         # 示例数据
 docs/shots/                       # 各阶段截图
-tests/test-unit.mjs               # 单测：解析 / 求值 / 函数库 / 度量值清单（78 项）
-tests/test-e2e.mjs                # E2E：Edge headless + CDP 驱动真实页面（199 项）
+tests/test-unit.mjs               # 单测：解析 / 求值 / 函数库 / 度量值清单（79 项）
+tests/test-e2e.mjs                # E2E：Edge headless + CDP 驱动真实页面（203 项）
 tests/fixtures/                   # 测试用 CSV / XLSX（GBK、分隔符、无表头、5 万行大文件）
 scripts/make_sample.py            # 重新生成示例数据
 scripts/make_fixtures.py          # 重新生成测试 fixture（需 openpyxl）
@@ -98,7 +99,7 @@ node tests/test-unit.mjs       # 单测：不需要浏览器
 node tests/test-e2e.mjs        # E2E：自动起 Edge headless，截图写到 docs/shots/
 ```
 
-E2E 覆盖：导入与解析、聚合 / 度量值查询、占位符的覆盖与整块删除、中文输入法、高亮与括号、撤销重做、函数库增删改查与持久化、我的度量值清单、本机存储被拒时的报错。当前 **78 + 199 全通过**。
+E2E 覆盖：导入与解析、聚合 / 度量值查询、占位符的覆盖与整块删除、中文输入法、高亮与括号、撤销重做、函数库增删改查与持久化、我的度量值清单、本机存储被拒时的报错。当前 **79 + 203 全通过**。
 
 ## 已知限制
 

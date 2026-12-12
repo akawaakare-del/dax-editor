@@ -789,6 +789,20 @@ await check('S13 本机存储被拒：不能谎报「已保存」', () => {
   T.libReset();
 });
 
+await check('S14 EOMONTH / STARTOFMONTH 真的能算（导入的词条不再只是说明）', () => {
+  const val = (q) => {
+    const r = T.evalDaxInput(q);
+    return r && r.table && r.table.rows[0] ? r.table.rows[0][0] : undefined;
+  };
+  const eqs = (a, b) => { if (a !== b) throw new Error('期望 ' + b + '，实际 ' + a); };
+  eqs(val('EOMONTH(DATE(2026, 3, 15), 0)'), '2026-03-31');
+  eqs(val('EOMONTH(DATE(2026, 3, 15), -1)'), '2026-02-28');
+  eqs(val('EOMONTH(DATE(2026, 1, 31), 1)'), '2026-02-28');
+  eqs(val('EOMONTH(DATE(2024, 1, 31), 1)'), '2024-02-29');
+  eqs(val('EOMONTH(DATE(2026, 12, 1), 1)'), '2027-01-31');
+  eqs(val('STARTOFMONTH(DATE(2026, 3, 15))'), '2026-03-01');
+});
+
 console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
 if (fail) {
   console.log(failures.join('\n'));

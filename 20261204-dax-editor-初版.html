@@ -1762,6 +1762,16 @@ function daxCall(node, ctx) {
       return vals.size === 1;
     }
     case 'EDATE': return daxDateStr(daxAddMonths(daxDateVal(daxArg(a[0], ctx)), daxNum(daxArg(a[1], ctx))));
+    case 'EOMONTH': {
+      const base = daxDateVal(daxArg(a[0], ctx));
+      const n = Math.trunc(daxNum(daxArg(a[1], ctx)));
+      const d = new Date(base.getFullYear(), base.getMonth() + n + 1, 0);
+      return daxDateStr(d);
+    }
+    case 'STARTOFMONTH': {
+      const base = daxDateVal(daxArg(a[0], ctx));
+      return daxDateStr(new Date(base.getFullYear(), base.getMonth(), 1));
+    }
     case 'DATEADD': {
       const d = daxDateVal(daxArg(a[0], ctx));
       const n = daxNum(daxArg(a[1], ctx));
@@ -1787,7 +1797,10 @@ function daxCall(node, ctx) {
       if (iv === 'YEAR' || iv === 'YEARS') return Math.trunc(months / 12);
       throw new Error('DATEDIFF 的间隔只支持 DAY / MONTH / QUARTER / YEAR / HOUR / MINUTE / SECOND');
     }
-    default: throw new Error('暂不支持的函数：' + node.name);
+    default: {
+      const known = FUNCS.some((f) => f.n === name);
+      throw new Error('暂不支持的函数：' + name + (known ? '（库里这条只是说明，求值要引擎内置）' : ''));
+    }
   }
 }
 function daxPrecheck(text) {

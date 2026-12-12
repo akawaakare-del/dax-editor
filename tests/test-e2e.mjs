@@ -1218,6 +1218,42 @@ RETURN _HKD`;
   await cdp.eval(`document.getElementById('libClose').click()`);
   await sleep(150);
 
+  // ---------- S14 导入的 EOMONTH 真的能算 ----------
+  await cdp.eval(`document.getElementById('btnLib').click()`);
+  await waitFor(() => cdp.eval(`!document.getElementById('libMask').hidden`), 5000, '函数库弹窗');
+  await cdp.eval(`document.getElementById('libNew').click()`);
+  await waitFor(() => cdp.eval(`!document.getElementById('libEditView').hidden`), 5000, '新增页');
+  await cdp.eval(`(() => {
+    const t = document.getElementById('libText');
+    t.value = '名称：EOMONTH\\n说明：返回指定月份最后一天的日期\\n函数：EOMONTH(<日期>, <月数>)\\n分类：时间';
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  await waitFor(() => cdp.eval(`document.getElementById('libSave').disabled === false`), 3000, '可保存');
+  await cdp.eval(`document.getElementById('libSave').click()`);
+  await sleep(400);
+  ok('S14 按固定格式导入 EOMONTH 成功', await cdp.eval(`window.__test.getFuncs().some(f => f.n === 'EOMONTH')`));
+  await cdp.eval(`document.getElementById('libClose').click()`);
+  await sleep(150);
+  await cdp.eval(`(() => {
+    window.__test.state.tables.push({ id: 't-s14', name: '日期表', columns: [{ name: '日期' }], rows: [['2026-03-15']] });
+    return true;
+  })()`);
+
+  await query(`EVALUATE ROW("月末", EOMONTH(DATE(2026, 3, 15), 0))`);
+  eq('S14 EOMONTH 能查出来', await cdp.eval(`document.querySelector('#previewBody tbody tr td').textContent`), '2026-03-31');
+  await query(`EVALUATE ROW("月初", STARTOFMONTH(DATE(2026, 3, 15)))`);
+  eq('S14 STARTOFMONTH 能查出来', await cdp.eval(`document.querySelector('#previewBody tbody tr td').textContent`), '2026-03-01');
+
+  // 导入但引擎不认识的函数：报错要说明「只是说明」
+  await cdp.eval(`window.__test.libApply([{ n: 'BOGUS', cn: '假的', d: '引擎没有', s: 'BOGUS(<值>)' }], 'skip')`);
+  await query(`EVALUATE ROW("x", BOGUS(1))`);
+  ok('S14 引擎不支持的导入函数有明确说明', /库里这条只是说明/.test(await cdp.eval(`document.getElementById('toast').textContent`)), await cdp.eval(`document.getElementById('toast').textContent`));
+
+  await cdp.eval(`window.confirm = () => true`);
+  await cdp.eval(`window.__test.libReset(false)`);
+  await sleep(200);
+
   eq('A1 控制台零报错', errors, []);
 } catch (e) {
   fail++;
